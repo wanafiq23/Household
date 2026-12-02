@@ -1,4 +1,26 @@
 @import "tailwindcss";
+textarea {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--light);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  resize: vertical;
+}
+textarea:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.item-note {
+  display: block;
+  margin: 4px 0;
+  font-size: 0.875em;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .shopping-print {
   display: none;
 }

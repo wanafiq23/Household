@@ -124,6 +124,7 @@ export function ItemForm({
   const [name, setName] = useState(item?.name ?? "");
   const [quantity, setQuantity] = useState(String(item?.quantity || 1));
   const [unit, setUnit] = useState(item?.unit ?? "piece");
+  const [note, setNote] = useState(item?.note ?? "");
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -140,6 +141,7 @@ export function ItemForm({
           quantity: Number(quantity),
           unit,
           status: "active",
+          note,
           request_id: requestId,
           version: item?.version,
         },
@@ -185,6 +187,16 @@ export function ItemForm({
           </label>
           <UnitInput value={unit} onChange={setUnit} />
         </div>
+        <label>
+          Note (optional)
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="e.g. Unsweetened, preferred brand, or a substitute"
+            maxLength={500}
+            rows={3}
+          />
+        </label>
         <Failure error={error} />
         <div className="form-actions">
           <button

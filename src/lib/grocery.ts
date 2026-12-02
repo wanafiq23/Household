@@ -2,6 +2,7 @@ import { z } from "zod";
 export type ListItem = {
   id: string;
   name: string;
+  note?: string;
   quantity: number;
   unit: string;
   status: "active" | "purchased";
@@ -62,6 +63,11 @@ const quantity = z
   );
 export const groceryItemSchema = z.object({
   name,
+  note: z
+    .string()
+    .trim()
+    .max(500, "Use at most 500 characters for the note.")
+    .default(""),
   quantity,
   unit: z.string().trim().min(1).max(20),
   status: z.enum(["active", "purchased"]).default("active"),

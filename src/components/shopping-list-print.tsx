@@ -26,6 +26,7 @@ export function ShoppingListPrint({
               <span className="print-checkbox" aria-hidden="true" />
               <span>
                 {item.name} — {quantity(item.quantity)} {item.unit}
+                {item.note && <small className="item-note">{item.note}</small>}
               </span>
             </li>
           ))}

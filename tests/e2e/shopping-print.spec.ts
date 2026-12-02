@@ -10,7 +10,7 @@ test("shopping print includes pending quantities and hides private app content",
       householdName: "Family <home>",
       date: "2026-12-02",
       items: [
-        { id: "1", name: "Rice", quantity: 2, unit: "kg", status: "active", version: 1 },
+        { id: "1", name: "Rice", quantity: 2, unit: "kg", status: "active", version: 1, note: "Brand A <preferred>" },
         { id: "2", name: "Milk", quantity: 3, unit: "bottles", status: "active", version: 1 },
         { id: "3", name: "Purchased eggs", quantity: 0, unit: "tray", status: "purchased", version: 1 },
       ],
@@ -25,7 +25,8 @@ test("shopping print includes pending quantities and hides private app content",
   await expect(page.locator("main")).toBeHidden();
   await expect(printable).toContainText("Family <home> — Shopping List");
   await expect(printable).toContainText("2 Dec 2026");
-  await expect(printable.locator("li")).toHaveText(["Milk — 3 bottles", "Rice — 2 kg"]);
+  await expect(printable.locator("li")).toHaveText(["Milk — 3 bottles", "Rice — 2 kgBrand A <preferred>"]);
+  await expect(printable.locator(".item-note")).toHaveText("Brand A <preferred>");
   await expect(printable.locator(".print-checkbox")).toHaveCount(2);
   await expect(printable).not.toContainText("Purchased eggs");
 });

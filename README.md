@@ -5,6 +5,7 @@ A simple web app for families to share a grocery list, record purchases and mana
 ## What you can do
 
 - Add, edit and remove shopping items.
+- Add an optional note to shopping items, such as a preferred brand or substitute.
 - Record a purchase directly from the shopping list.
 - Print the pending shopping list or save it as a PDF with checkboxes.
 - View purchase history, search items and filter by date.
@@ -48,6 +49,7 @@ You need Node.js 22 and a Supabase project. A hosted Supabase project works; you
 
    - `supabase/migrations/202612010002_simple_household.sql`
    - `supabase/migrations/202612010003_member_usernames.sql`
+   - `supabase/migrations/202612020001_shopping_item_notes.sql`
 
    For an existing database, run only migrations you have not already applied.
 
@@ -104,6 +106,7 @@ classDiagram
     class ListItem {
         string id
         string name
+        string note
         number quantity
         string unit
         string status
@@ -138,7 +141,7 @@ classDiagram
 
 ## Database design
 
-This diagram shows the current tables and their key columns from migrations [`002`](supabase/migrations/202612010002_simple_household.sql) and [`003`](supabase/migrations/202612010003_member_usernames.sql). `auth_users` represents Supabase's `auth.users`; the other tables are in `public`. Legacy archive tables are omitted.
+This diagram shows the current tables and their key columns from the [household](supabase/migrations/202612010002_simple_household.sql), [username](supabase/migrations/202612010003_member_usernames.sql) and [shopping note](supabase/migrations/202612020001_shopping_item_notes.sql) migrations. `auth_users` represents Supabase's `auth.users`; the other tables are in `public`. Legacy archive tables are omitted.
 
 ```mermaid
 erDiagram
@@ -182,6 +185,7 @@ erDiagram
         uuid id PK
         uuid household_id FK
         text name
+        text note
         numeric quantity
         text unit
         text status
@@ -241,7 +245,7 @@ Browser checks use an isolated build with blank Supabase settings. They check se
 
 Initialize Git and connect a GitHub repository if needed, then commit and push the code. Keep `.env.local` out of the repository; `.gitignore` already excludes it.
 
-Import the repository into Vercel as a Next.js project, select Node.js 22 and add the two environment variables above before deploying. Confirm both database migrations listed above have been applied.
+Import the repository into Vercel as a Next.js project, select Node.js 22 and add the two environment variables above before deploying. Confirm all database migrations listed above have been applied.
 
 Set Supabase's Auth Site URL to your deployed address and add that address followed by `/auth/callback` to its allowed redirect URLs. Enable email/password sign-in and new user signups, and turn **Confirm email** off in the hosted dashboard. Custom SMTP is not required for this setup. See [Supabase settings](docs/operations.md#supabase-settings). Redeploy whenever you change the public environment variables.
 

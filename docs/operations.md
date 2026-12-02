@@ -2,6 +2,11 @@
 
 ## Rollout
 
+For shopping notes, apply `202612020001_shopping_item_notes.sql` once after
+the simple household and username migrations. Existing items get an empty note.
+The new RPC keeps household checks, trusted authors, versions and retry safety;
+the original RPC remains compatible. Deploy after applying the migration.
+
 Back up the database before applying a migration. Apply migrations once, in
 filename order for CLI upgrades. A fresh project can run the current
 `202612010002_simple_household.sql` directly in SQL Editor. Existing installations

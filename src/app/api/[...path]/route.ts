@@ -184,11 +184,28 @@ async function handle(req: NextRequest, route: Params) {
           p_date: p.purchase_date,
           p_shopping: p.shopping_item_id ?? null,
         };
-      } else args = { ...args, p_status: p.status };
-      const { data, error } = await db.rpc(
-        resource === "items" ? "save_grocery_item" : "save_grocery_purchase",
+      } else args = { ...args, p_status: p.status, p_note: p.note };
+      let result = await db.rpc(
+        resource === "items"
+          ? "save_grocery_item_with_note"
+          : "save_grocery_purchase",
         args,
       );
+      if (
+        resource === "items" &&
+        ["PGRST202", "42883"].includes(result.error?.code ?? "")
+      ) {
+        if (args.p_note)
+          throw new ApiError(
+            503,
+            "Notes need a database update. Ask the website owner to apply the shopping item notes migration.",
+            "NOTES_NOT_READY",
+          );
+        const legacyArgs = { ...args };
+        delete legacyArgs.p_note;
+        result = await db.rpc("save_grocery_item", legacyArgs);
+      }
+      const { data, error } = result;
       if (error) throw error;
       return reply(data, id ? 200 : 201);
     }

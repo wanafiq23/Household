@@ -291,9 +291,7 @@ export function GroceryApp({
             <div className="profile-menu">
               <strong>{data.household.name}</strong>
               <span>{data.username ? `@${data.username}` : data.email}</span>
-              <button onClick={openSettings}>
-                Account settings
-              </button>
+              <button onClick={openSettings}>Account settings</button>
               <button
                 disabled={busy}
                 onClick={() =>
@@ -481,7 +479,8 @@ export function GroceryApp({
               </div>
             </div>
             <p className="export-hint">
-              Export all items still needed. Choose Save as PDF in the print dialog.
+              Export all items still needed. Choose Save as PDF in the print
+              dialog.
             </p>
             <section className="panel">
               {items.length ? (
@@ -491,6 +490,7 @@ export function GroceryApp({
                       <div className="shopping-item">
                         <span>
                           <strong>{i.name}</strong>
+                          {i.note && <span className="item-note">{i.note}</span>}
                           <small>
                             {quantity(i.quantity)} {i.unit}
                           </small>
