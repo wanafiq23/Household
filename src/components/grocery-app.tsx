@@ -620,6 +620,14 @@ export function GroceryApp({
                   placeholder="Search purchases..."
                 />
               </div>
+              <button
+                className="button"
+                disabled={Boolean(from && to && from > to)}
+                onClick={() => window.print()}
+                title="Export total spending and matching purchases. Choose Save as PDF in the print dialog."
+              >
+                Export PDF
+              </button>
             </div>
             <div className="date-filter">
               <label>
@@ -666,14 +674,6 @@ export function GroceryApp({
                   {purchases.length === 1 ? "purchase" : "purchases"}
                 </span>
               </section>
-              <button
-                className="button"
-                disabled={Boolean(from && to && from > to)}
-                onClick={() => window.print()}
-                title="Export total spending and matching purchases. Choose Save as PDF in the print dialog."
-              >
-                Export PDF
-              </button>
             </div>
             <p className="export-hint">
               Export total spending and purchases matching your date and search

@@ -80,7 +80,7 @@ On **Shopping List**, select **Export PDF**, then choose **Save as PDF** or a pr
 
 On **Purchases**, review, edit or delete your records. The total spending card follows your search and date filters. On **Shopping List**, the monthly budget summary follows the selected month.
 
-On **Purchases**, select **Export PDF** beside total spending and choose **Save as PDF** in the print dialog. The report includes the household name, export date, date range, search filter, total spending and matching purchases with dates, quantities, unit prices and totals. With no filters, it includes all saved purchases. Account controls and budgets are excluded.
+On **Purchases**, select **Export PDF** beside the search box and choose **Save as PDF** in the print dialog. The report includes the household name, export date, date range, search filter, total spending and matching purchases with dates, quantities, unit prices and totals. With no filters, it includes all saved purchases. Account controls and budgets are excluded.
 
 ## Checks
 
