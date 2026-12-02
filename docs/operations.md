@@ -50,7 +50,7 @@ a hidden prompt, never saved as a public environment variable.
 
 Run `npm.cmd run check` and `npm.cmd run test:e2e`. Browser checks use a separate
 build with blank Supabase settings, never your family database. PostgreSQL tests
-verify both migrations, isolation, invitations, concurrency versions, retry-safe
+verify database migrations, shopping notes, isolation, invitations, concurrency versions, retry-safe
 purchase creation, totals and list restoration on purchase edits/deletes.
 
 ## Live acceptance (required before household use)

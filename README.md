@@ -72,7 +72,7 @@ Email password resets are unavailable in this setup. If you forget your password
 
 On **Shopping List**, set a monthly budget and add the groceries you need. Select **Record purchase** when you buy an item. Enter its price and save; the list and budget update automatically.
 
-Select **Export PDF**, then choose **Save as PDF** or a printer in your browser's print dialog. The printout includes the household name, date, and all pending items with quantities, units and checkboxes, even when search is active. Purchase history, budgets and account details are excluded. Turn off browser headers and footers in the print dialog if you do not want the page URL printed.
+Select **Export PDF**, then choose **Save as PDF** or a printer in your browser's print dialog. The printout includes the household name, date, and all pending items with notes, quantities, units and checkboxes, even when search is active. Purchase history, budgets and account details are excluded. Turn off browser headers and footers in the print dialog if you do not want the page URL printed.
 
 On **Purchases**, review, edit or delete your records. The total spending card follows your search and date filters. On **Shopping List**, the monthly budget summary follows the selected month.
 
@@ -137,7 +137,7 @@ classDiagram
     GroceryPurchase "0..*" --> "0..1" ListItem : shopping_item_id
 ```
 
-`GroceryData.user_id`, `username`, `members` and `profiles_ready` are optional for compatibility; usernames can also be null. Both record types allow an optional, nullable `created_by`. A purchase's `shopping_item_id` can be null, and a linked item may be absent from the snapshot because only active shopping items are returned. `ListItem.status` is `active` or `purchased`.
+`GroceryData.user_id`, `username`, `members` and `profiles_ready` are optional for compatibility; usernames can also be null. `ListItem.note` is optional for compatibility with databases awaiting the notes migration; migrated items default to an empty note. Both record types allow an optional, nullable `created_by`. A purchase's `shopping_item_id` can be null, and a linked item may be absent from the snapshot because only active shopping items are returned. `ListItem.status` is `active` or `purchased`.
 
 ## Database design
 
