@@ -642,6 +642,11 @@ select {
 .toolbar .search-label {
   margin: 0;
 }
+.toolbar.purchases-toolbar {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
 .shopping-items li {
   display: flex;
   align-items: center;

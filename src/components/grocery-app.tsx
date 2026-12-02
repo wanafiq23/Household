@@ -607,7 +607,7 @@ export function GroceryApp({
         )}
         {section === "purchases" && (
           <>
-            <div className="toolbar">
+            <div className="toolbar purchases-toolbar">
               <div className="search-label">
                 <label className="sr-only" htmlFor="purchase-search">
                   Search purchases
