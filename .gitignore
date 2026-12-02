@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+*.tsbuildinfo
+.vercel/
+.tmp/
+coverage/
+test-results/
+playwright-report/
+supabase/.temp/
+
+.next-e2e/

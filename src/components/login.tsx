@@ -1,0 +1,171 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+type Mode = "login" | "register" | "password";
+export function Login({
+  configured,
+  mode = "login",
+  confirmationError = false,
+}: {
+  configured: boolean;
+  mode?: Mode;
+  confirmationError?: boolean;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState(
+    confirmationError
+      ? "That sign-in link is invalid or expired. Sign in with your password or contact the website owner."
+      : "",
+  );
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    setMessage("");
+    setBusy(true);
+    const fd = new FormData(e.currentTarget);
+    try {
+      if (
+        (mode === "register" || mode === "password") &&
+        fd.get("password") !== fd.get("confirm")
+      )
+        throw new Error("Passwords do not match.");
+      const response = await fetch("/auth/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: mode,
+          email: fd.get("email"),
+          password: fd.get("password"),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Could not continue.");
+      if (data.message) setMessage(data.message);
+      else {
+        router.replace("/shopping-list");
+        router.refresh();
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not continue.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const title =
+    mode === "login"
+      ? "Welcome home."
+      : mode === "register"
+        ? "Make room for better planning."
+        : "Choose a new password";
+  return (
+    <main className="auth-page">
+      <Link href="/" className="brand">
+        <span className="brand-symbol" aria-hidden="true">
+          H
+        </span>
+        <span>Household</span>
+      </Link>
+      <section className="auth-card">
+        <p className="eyebrow">GROCERIES, TOGETHER</p>
+        <h1>{title}</h1>
+        <p className="subtitle">
+          {mode === "login"
+            ? "Sign in to your household grocery space."
+            : mode === "register"
+              ? "Create an account, then start a household or join your family."
+              : "Use a strong password with at least 12 characters."}
+        </p>
+        {!configured && (
+          <p className="notice">
+            Household setup is incomplete. Ask the website owner to connect
+            Supabase before signing in.
+          </p>
+        )}
+        <form className="form" onSubmit={submit}>
+          {mode !== "password" && (
+            <label>
+              Email address
+              <input
+                autoFocus
+                type="email"
+                name="email"
+                autoComplete="username"
+                placeholder="you@example.com"
+                required
+                maxLength={254}
+              />
+            </label>
+          )}
+          <label>
+            {mode === "password" ? "New password" : "Password"}
+            <input
+              autoFocus={mode === "password"}
+              type="password"
+              name="password"
+              autoComplete={
+                mode === "login" ? "current-password" : "new-password"
+              }
+              minLength={mode === "login" ? 1 : 12}
+              maxLength={128}
+              required
+            />
+          </label>
+          {(mode === "register" || mode === "password") && (
+            <>
+              <label>
+                Confirm password
+                <input
+                  type="password"
+                  name="confirm"
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  required
+                />
+              </label>
+              <p className="hint">Use at least 12 characters.</p>
+            </>
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className="success" role="status">
+              {message}
+            </p>
+          )}
+          <button
+            className="button primary full"
+            disabled={busy || !configured}
+          >
+            {busy
+              ? "Please wait..."
+              : mode === "login"
+                ? "Sign in"
+                : mode === "register"
+                  ? "Create account"
+                  : "Save password"}
+          </button>
+        </form>
+        <div className="auth-links">
+          {mode === "login" ? (
+            <>
+              <Link href="/register">Create an account</Link>
+              <Link href="/forgot-password">Password help</Link>
+            </>
+          ) : (
+            <Link href="/login">Back to sign in</Link>
+          )}
+        </div>
+      </section>
+      <p className="auth-footnote">
+        A shared list. A clear budget. One less thing to worry about.
+      </p>
+    </main>
+  );
+}

@@ -1,0 +1,83 @@
+# Operations and acceptance
+
+## Rollout
+
+Back up the database before applying a migration. Apply migrations once, in
+filename order for CLI upgrades. A fresh project can run the current
+`202612010002_simple_household.sql` directly in SQL Editor. Existing installations
+should apply only the new migration.
+The application requires `202612010002_simple_household.sql`; deploy the new code
+after applying it. The migration retains administrator-only legacy tables, revokes obsolete RPC
+permissions, copies shopping entries
+and confirmed receipt lines, and does not activate old drafts or voided receipts.
+
+CLI users should link the project, inspect `supabase db push --dry-run`, then
+apply the migration. If the initial SQL was applied manually, reconcile its CLI
+migration history before pushing. Never apply production migrations from a
+preview deployment. Back up and test restoration using an isolated project.
+
+## Supabase settings
+
+Enable email/password sign-in and new account signups. Turn **Confirm email** off
+in Authentication > Sign In / Providers so new users can sign in immediately.
+The local `supabase/config.toml` also disables confirmation; it does not change
+the hosted project's settings. Email addresses are not verified in this setup.
+Set the minimum password length to 12 characters. Set the Auth Site URL to the
+app's address (locally usually `http://127.0.0.1:3000`, or port 3001 if used).
+Add that address followed by `/auth/callback` to the allowed redirect URLs.
+
+Custom SMTP and email templates are not required for this setup. The Password
+help page explains that email recovery is unavailable, and the app rejects email
+reset requests. Signed-in users can change passwords in Account settings.
+For locked-out users, verify account ownership before using the local reset
+script below; provide the temporary password privately and ask them to change it
+after signing in. Existing unconfirmed accounts may need administrator assistance.
+
+Realtime must be enabled for
+`grocery_list_items`, `grocery_purchases`, `monthly_budgets` and `households`;
+the migration adds them to `supabase_realtime` when that publication exists.
+
+Only the publishable API key belongs in the app. Administrative password reset
+is available through `scripts/reset-password.ps1`; its key is entered locally in
+a hidden prompt, never saved as a public environment variable.
+
+## Local verification
+
+Run `npm.cmd run check` and `npm.cmd run test:e2e`. Browser checks use a separate
+build with blank Supabase settings, never your family database. PostgreSQL tests
+verify both migrations, isolation, invitations, concurrency versions, retry-safe
+purchase creation, totals and list restoration on purchase edits/deletes.
+
+## Live acceptance (required before household use)
+
+Use a development project and test accounts:
+
+- Register and verify immediate access without a confirmation email; log out and log in again.
+- Verify password changes in Account settings, and that the old password no longer works.
+- Verify Password help offers owner-assisted recovery without sending an email.
+  On a test account, verify the local administrative reset and subsequent sign-in.
+- Create a household, generate an invitation and join it from another account.
+- Verify expired/replaced codes fail; members cannot rotate codes or rename home.
+- Create a second household; verify its records cannot be read or changed by the
+  first household through the app, REST or RPCs.
+- On the combined Shopping List page, set RM100 budget. Add 4 bottles of milk to the shopping list. Record 2 at RM5:
+  list has 2 remaining, spending RM10, remaining budget RM90.
+- Edit the purchase to 1 bottle at RM7: list has 3 remaining, spending RM7.
+- Delete that purchase: list has 4 remaining and spending returns to zero.
+- Buy the full outstanding quantity: the item leaves Shopping List and appears
+  in Purchases. There are no manual status controls or separate Purchased tab.
+- Buy more than the requested quantity, then delete the purchase: only the actual
+  quantity removed from the shopping list is restored.
+- Open two devices in the same household. Add/edit/delete items, purchases and
+  budget; verify the other device updates through Realtime without reloading.
+- Reconnect after going offline and verify current totals. Stale edits should show
+  a conflict and never overwrite another member's work silently.
+- Check fractional quantities, zero prices, overspending, month boundaries and
+  date filters. Confirm historical migration totals against old records.
+- Check keyboard navigation, modal focus, profile menu and mobile layouts.
+- Deploy to Vercel, set production public variables before build, configure the
+  final Auth URL, and repeat login, invites and two-device checks there.
+
+Automated local tests do not establish hosted email, Realtime delivery, production
+provider configuration or true multi-connection concurrency. They must not be
+reported as a complete live acceptance run.
