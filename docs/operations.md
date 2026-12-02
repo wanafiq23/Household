@@ -22,7 +22,7 @@ Enable email/password sign-in and new account signups. Turn **Confirm email** of
 in Authentication > Sign In / Providers so new users can sign in immediately.
 The local `supabase/config.toml` also disables confirmation; it does not change
 the hosted project's settings. Email addresses are not verified in this setup.
-Set the minimum password length to 12 characters. Set the Auth Site URL to the
+Set the minimum password length to 6 characters. Set the Auth Site URL to the
 app's address (locally usually `http://127.0.0.1:3000`, or port 3001 if used).
 Add that address followed by `/auth/callback` to the allowed redirect URLs.
 

@@ -76,7 +76,7 @@ export function Login({
             ? "Sign in to your household grocery space."
             : mode === "register"
               ? "Create an account, then start a household or join your family."
-              : "Use a strong password with at least 12 characters."}
+              : "Use a password with at least 6 characters."}
         </p>
         {!configured && (
           <p className="notice">
@@ -108,7 +108,7 @@ export function Login({
               autoComplete={
                 mode === "login" ? "current-password" : "new-password"
               }
-              minLength={mode === "login" ? 1 : 12}
+              minLength={mode === "login" ? 1 : 6}
               maxLength={128}
               required
             />
@@ -121,12 +121,12 @@ export function Login({
                   type="password"
                   name="confirm"
                   autoComplete="new-password"
-                  minLength={12}
+                  minLength={6}
                   maxLength={128}
                   required
                 />
               </label>
-              <p className="hint">Use at least 12 characters.</p>
+              <p className="hint">Use at least 6 characters.</p>
             </>
           )}
           {error && (

@@ -37,7 +37,7 @@ shared out of band; no automatic emails or messages are sent by the app.
 Budget body: `{amount_sen}` (integer, zero to 100000000).
 Auth: `{action, email, password}` for login/register,
 `{action: "password", password}`, or `{action: "logout"}`. New passwords require
-12-128 characters. Configure Supabase with email confirmation off for immediate
+6-128 characters. Configure Supabase with email confirmation off for immediate
 registration. `{action: "forgot", email}` returns an error without sending email;
 locked-out users need owner-assisted recovery. Signed-in password changes remain
 available. `/auth/confirm` (token hash) and `/auth/callback` (PKCE) remain as

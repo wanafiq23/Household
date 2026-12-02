@@ -37,11 +37,11 @@ export async function POST(request: NextRequest) {
     if (!user) return reply({ error: "Sign in first." }, 401);
     if (
       typeof body.password !== "string" ||
-      body.password.length < 12 ||
+      body.password.length < 6 ||
       body.password.length > 128
     )
       return reply(
-        { error: "Use a password between 12 and 128 characters." },
+        { error: "Use a password between 6 and 128 characters." },
         400,
       );
     const { error } = await db.auth.updateUser({ password: body.password });
@@ -71,12 +71,12 @@ export async function POST(request: NextRequest) {
     !["login", "register"].includes(body.action) ||
     typeof body.password !== "string" ||
     body.password.length > 128 ||
-    body.password.length < (body.action === "register" ? 12 : 1)
+    body.password.length < (body.action === "register" ? 6 : 1)
   )
     return reply(
       {
         error:
-          "Enter your email and password. New passwords need at least 12 characters.",
+          "Enter your email and password. New passwords need at least 6 characters.",
       },
       400,
     );

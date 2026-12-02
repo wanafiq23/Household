@@ -13,13 +13,13 @@ try {
     }
     $accountEmail = (Read-Host 'Email address for that user').Trim()
     $adminKeySecure = Read-Host 'Supabase secret API key (hidden; not the publishable key)' -AsSecureString
-    $newPasswordSecure = Read-Host 'New account password (12-128 characters; hidden)' -AsSecureString
+    $newPasswordSecure = Read-Host 'New account password (6-128 characters; hidden)' -AsSecureString
     $confirmPasswordSecure = Read-Host 'Enter the new password again (hidden)' -AsSecureString
     $adminKeyValue = [System.Net.NetworkCredential]::new('', $adminKeySecure).Password
     $newPasswordValue = [System.Net.NetworkCredential]::new('', $newPasswordSecure).Password
     $confirmPasswordValue = [System.Net.NetworkCredential]::new('', $confirmPasswordSecure).Password
-    if ($newPasswordValue.Length -lt 12 -or $newPasswordValue.Length -gt 128) {
-        throw 'Use a password between 12 and 128 characters.'
+    if ($newPasswordValue.Length -lt 6 -or $newPasswordValue.Length -gt 128) {
+        throw 'Use a password between 6 and 128 characters.'
     }
     if ($newPasswordValue -cne $confirmPasswordValue) {
         throw 'The passwords do not match. Run the command again.'

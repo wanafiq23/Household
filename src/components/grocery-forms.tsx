@@ -692,7 +692,7 @@ export function SettingsForm({
                 name="password"
                 type="password"
                 autoComplete="new-password"
-                minLength={12}
+                minLength={6}
                 maxLength={128}
                 required
               />
@@ -703,12 +703,12 @@ export function SettingsForm({
                 name="confirm"
                 type="password"
                 autoComplete="new-password"
-                minLength={12}
+                minLength={6}
                 maxLength={128}
                 required
               />
             </label>
-            <p className="hint">Use at least 12 characters.</p>
+            <p className="hint">Use at least 6 characters.</p>
             <button className="button" disabled={busy}>
               Change password
             </button>
