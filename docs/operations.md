@@ -52,7 +52,10 @@ purchase creation, totals and list restoration on purchase edits/deletes.
 
 Use a development project and test accounts:
 
-- Register and verify immediate access without a confirmation email; log out and log in again.
+- Register with a username and verify immediate access without a confirmation email;
+  check the username in Account settings and beside new contributions. Try an
+  already-taken username and verify choosing another completes registration
+  without creating another account. Log out and log in again using email and password.
 - Verify password changes in Account settings, and that the old password no longer works.
 - Verify Password help offers owner-assisted recovery without sending an email.
   On a test account, verify the local administrative reset and subsequent sign-in.

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer, configured } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/request-origin";
+import { usernameSchema } from "@/lib/grocery";
 export async function POST(request: NextRequest) {
   const reply = (body: unknown, status = 200) =>
     NextResponse.json(body, {
@@ -23,6 +24,47 @@ export async function POST(request: NextRequest) {
   if (!body || typeof body !== "object")
     return reply({ error: "Invalid request." }, 400);
   const db = await supabaseServer();
+  const username =
+    body.action === "register" || body.action === "username"
+      ? usernameSchema.safeParse(body.username)
+      : null;
+  if (username && !username.success)
+    return reply(
+      { error: "Use a username with 3-24 letters, numbers or underscores." },
+      400,
+    );
+  async function saveUsername(userId: string, value: string) {
+    const { error } = await db
+      .from("member_profiles")
+      .upsert(
+        {
+          user_id: userId,
+          username: value,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
+    if (error)
+      return reply(
+        {
+          account_created: true,
+          error:
+            error.code === "23505"
+              ? "That username is already in use. Choose another."
+              : "Your account is created, but the username could not be saved. Try again or contact the website owner.",
+        },
+        error.code === "23505" ? 409 : 503,
+      );
+    return reply({ ok: true });
+  }
+  if (body.action === "username" && username?.success) {
+    const {
+      data: { user },
+      error,
+    } = await db.auth.getUser();
+    if (error || !user) return reply({ error: "Sign in first." }, 401);
+    return saveUsername(user.id, username.data);
+  }
   if (body.action === "logout") {
     const { error } = await db.auth.signOut();
     return reply(
@@ -101,6 +143,8 @@ export async function POST(request: NextRequest) {
         },
         400,
       );
+    if (data.session && data.user && username?.success)
+      return saveUsername(data.user.id, username.data);
     return reply(
       data.session
         ? { ok: true }

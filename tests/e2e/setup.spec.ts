@@ -26,6 +26,7 @@ test("registration and password help are accessible from login", async ({
     .getByRole("link", { name: "Create an account", exact: true })
     .click();
   await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByLabel("Username", { exact: true })).toBeVisible();
   await expect(
     page.getByLabel("Confirm password", { exact: true }),
   ).toBeVisible();
@@ -42,6 +43,59 @@ test("registration and password help are accessible from login", async ({
     page.getByText(/Email password resets are unavailable/),
   ).toBeVisible();
   await expect(page.locator("form")).toHaveCount(0);
+});
+
+test("registration retries a taken username without creating a second account", async ({
+  page,
+}) => {
+  const requests: Record<string, unknown>[] = [];
+  await page.route("**/auth/session", async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: requests.length === 1 ? 409 : 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        requests.length === 1
+          ? {
+              account_created: true,
+              error: "That username is already in use. Choose another.",
+            }
+          : { message: "Username saved." },
+      ),
+    });
+  });
+  await page.goto("/register");
+  await page.getByLabel("Username", { exact: true }).fill("Family_One");
+  await page
+    .getByLabel("Email address", { exact: true })
+    .fill("family@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("abcdef");
+  await page.getByLabel("Confirm password", { exact: true }).fill("abcdef");
+  // Submit the form directly: the isolated server deliberately disables its
+  // submit button because it has no Supabase credentials. All requests are mocked.
+  await page
+    .locator("form")
+    .evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await expect(page.locator("form").getByRole("alert")).toContainText("already in use");
+  await expect(page.getByLabel("Email address", { exact: true })).toHaveCount(
+    0,
+  );
+  await page.getByLabel("Username", { exact: true }).fill("Family_Two");
+  await page
+    .locator("form")
+    .evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await expect(page.getByRole("status")).toHaveText("Username saved.");
+  expect(requests).toHaveLength(2);
+  expect(requests[0]).toMatchObject({
+    action: "register",
+    username: "Family_One",
+  });
+  expect(requests[1]).toMatchObject({
+    action: "username",
+    username: "Family_Two",
+    email: null,
+    password: null,
+  });
 });
 test("unconfigured APIs reject access without touching a family project", async ({
   request,

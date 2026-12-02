@@ -20,6 +20,7 @@ export function Login({
   );
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [accountCreated, setAccountCreated] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -28,6 +29,7 @@ export function Login({
     const fd = new FormData(e.currentTarget);
     try {
       if (
+        !accountCreated &&
         (mode === "register" || mode === "password") &&
         fd.get("password") !== fd.get("confirm")
       )
@@ -36,12 +38,14 @@ export function Login({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          action: mode,
+          action: accountCreated ? "username" : mode,
+          username: fd.get("username"),
           email: fd.get("email"),
           password: fd.get("password"),
         }),
       });
       const data = await response.json();
+      if (data.account_created) setAccountCreated(true);
       if (!response.ok) throw new Error(data.error ?? "Could not continue.");
       if (data.message) setMessage(data.message);
       else {
@@ -85,7 +89,33 @@ export function Login({
           </p>
         )}
         <form className="form" onSubmit={submit}>
-          {mode !== "password" && (
+          {mode === "register" && (
+            <>
+              {accountCreated && (
+                <p className="hint">
+                  Your account is created. Choose a username to continue.
+                </p>
+              )}
+              <label>
+                Username
+                <input
+                  name="username"
+                  autoComplete="nickname"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  pattern="[a-zA-Z0-9_]{3,24}"
+                  minLength={3}
+                  maxLength={24}
+                  required
+                  aria-describedby="username-hint"
+                />
+              </label>
+              <p className="hint" id="username-hint">
+                Use 3–24 letters, numbers or underscores. Saved in lowercase.
+              </p>
+            </>
+          )}
+          {mode !== "password" && !accountCreated && (
             <label>
               Email address
               <input
@@ -99,21 +129,23 @@ export function Login({
               />
             </label>
           )}
-          <label>
-            {mode === "password" ? "New password" : "Password"}
-            <input
-              autoFocus={mode === "password"}
-              type="password"
-              name="password"
-              autoComplete={
-                mode === "login" ? "current-password" : "new-password"
-              }
-              minLength={mode === "login" ? 1 : 6}
-              maxLength={128}
-              required
-            />
-          </label>
-          {(mode === "register" || mode === "password") && (
+          {!accountCreated && (
+            <label>
+              {mode === "password" ? "New password" : "Password"}
+              <input
+                autoFocus={mode === "password"}
+                type="password"
+                name="password"
+                autoComplete={
+                  mode === "login" ? "current-password" : "new-password"
+                }
+                minLength={mode === "login" ? 1 : 6}
+                maxLength={128}
+                required
+              />
+            </label>
+          )}
+          {!accountCreated && (mode === "register" || mode === "password") && (
             <>
               <label>
                 Confirm password
@@ -145,11 +177,13 @@ export function Login({
           >
             {busy
               ? "Please wait..."
-              : mode === "login"
-                ? "Sign in"
-                : mode === "register"
-                  ? "Create account"
-                  : "Save password"}
+              : accountCreated
+                ? "Save username"
+                : mode === "login"
+                  ? "Sign in"
+                  : mode === "register"
+                    ? "Create account"
+                    : "Save password"}
           </button>
         </form>
         <div className="auth-links">

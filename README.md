@@ -64,7 +64,7 @@ You need Node.js 22 and a Supabase project. A hosted Supabase project works; you
 
 ## Start using the app
 
-Register with an email address and a password of 6-128 characters, then create a household or join one using an invitation code. Email confirmation is turned off, so new users can sign in immediately. Open **Account settings** from the profile menu to choose a username or change your password while signed in.
+Register with a username, email address and a password of 6-128 characters, then create a household or join one using an invitation code. Usernames use 3-24 letters, numbers or underscores, are saved in lowercase and must be unique. Email confirmation is turned off, so new users can sign in immediately. Open **Account settings** from the profile menu to change your username or password while signed in. Sign in using your email address and password.
 
 Email password resets are unavailable in this setup. If you forget your password and cannot sign in, use **Password help** for guidance and contact the website owner. The owner can verify your identity and use the local [password reset script](scripts/reset-password.ps1) to restore access.
 

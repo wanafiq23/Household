@@ -43,6 +43,15 @@ locked-out users need owner-assisted recovery. Signed-in password changes remain
 available. `/auth/confirm` (token hash) and `/auth/callback` (PKCE) remain as
 compatibility handlers with fixed internal redirects.
 
+Registration also requires `username` (3-24 letters, numbers or underscores,
+normalized to lowercase). With confirmation disabled, the server saves the
+username to the signed-in user's `member_profiles` row before returning success.
+If the account is created but the profile save fails, the error response includes
+`account_created: true`. The registration form then retries only the username with
+`{action: "username", username}`; this action requires an authenticated session
+and never accepts a user ID. A duplicate username returns 409. Login continues to
+use email and password.
+
 New grocery tables expose SELECT only to household members. All item/purchase
 writes use membership-checked security-definer functions with empty search paths,
 optimistic versions and transactional list updates. Duplicate create requests
