@@ -15,6 +15,7 @@ import {
 import { money, quantity } from "@/lib/money";
 import { today, dateLabel, monthLabel } from "@/lib/dates";
 import { ShoppingListPrint } from "./shopping-list-print";
+import { SpendingPrint } from "./spending-print";
 import {
   ItemForm,
   PurchaseForm,
@@ -24,7 +25,7 @@ import {
 type Dialog =
   | { kind: "item"; item?: ListItem }
   | { kind: "purchase"; item?: ListItem; purchase?: GroceryPurchase }
-  | { kind: "budget" }
+  | { kind: "budget"; month: string }
   | { kind: "settings" }
   | null;
 const tabs = [
@@ -40,7 +41,8 @@ export function GroceryApp({
 }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
-  const [month, setMonth] = useState(today().slice(0, 7));
+  const [currentMonth, setCurrentMonth] = useState(today().slice(0, 7));
+  const [month, setMonth] = useState(currentMonth);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,24 @@ export function GroceryApp({
   const [to, setTo] = useState("");
   const requestNumber = useRef(0);
   const profile = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const checkMonth = () => {
+      const nextMonth = today().slice(0, 7);
+      if (nextMonth === currentMonth) return;
+      setCurrentMonth(nextMonth);
+      setMonth((selected) =>
+        selected === currentMonth ? nextMonth : selected,
+      );
+    };
+    const interval = setInterval(checkMonth, 30000);
+    window.addEventListener("focus", checkMonth);
+    document.addEventListener("visibilitychange", checkMonth);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", checkMonth);
+      document.removeEventListener("visibilitychange", checkMonth);
+    };
+  }, [currentMonth]);
   const refresh = useCallback(async () => {
     const n = ++requestNumber.current;
     const next = await request("/api/snapshot");
@@ -134,6 +154,9 @@ export function GroceryApp({
     };
   }, [initial.household.id, refresh, router]);
   const summary = grocerySummary(data, month);
+  const needsCurrentBudget = !data.budgets.some(
+    (budget) => budget.month_start === `${currentMonth}-01`,
+  );
   const budgetAlert = budgetAlertLevel(summary.spent, summary.budget);
   const items = data.items
     .filter(
@@ -345,6 +368,28 @@ export function GroceryApp({
             </button>
           </div>
         )}
+        {needsCurrentBudget && (
+          <div
+            className="budget-alert budget-warning"
+            role="status"
+            aria-atomic="true"
+          >
+            <strong>Set your {monthLabel(currentMonth)} budget</strong>
+            <p>
+              Each month needs its own grocery budget. Set this month&apos;s
+              budget to track your spending and remaining balance.
+            </p>
+            <button
+              className="button"
+              onClick={() => {
+                setMonth(currentMonth);
+                setDialog({ kind: "budget", month: currentMonth });
+              }}
+            >
+              Set this month&apos;s budget
+            </button>
+          </div>
+        )}
         {budgetAlert && (
           <div
             className={`budget-alert ${budgetAlert === "warning" ? "budget-warning" : "budget-danger"}`}
@@ -383,7 +428,7 @@ export function GroceryApp({
               </label>
               <button
                 className="button"
-                onClick={() => setDialog({ kind: "budget" })}
+                onClick={() => setDialog({ kind: "budget", month })}
               >
                 {summary.budget === undefined
                   ? "Set monthly budget"
@@ -490,7 +535,9 @@ export function GroceryApp({
                       <div className="shopping-item">
                         <span>
                           <strong>{i.name}</strong>
-                          {i.note && <span className="item-note">{i.note}</span>}
+                          {i.note && (
+                            <span className="item-note">{i.note}</span>
+                          )}
                           <small>
                             {quantity(i.quantity)} {i.unit}
                           </small>
@@ -619,7 +666,19 @@ export function GroceryApp({
                   {purchases.length === 1 ? "purchase" : "purchases"}
                 </span>
               </section>
+              <button
+                className="button"
+                disabled={Boolean(from && to && from > to)}
+                onClick={() => window.print()}
+                title="Export total spending and matching purchases. Choose Save as PDF in the print dialog."
+              >
+                Export PDF
+              </button>
             </div>
+            <p className="export-hint">
+              Export total spending and purchases matching your date and search
+              filters. Choose Save as PDF in the print dialog.
+            </p>
             {from && to && from > to ? (
               <p className="error" role="alert">
                 The end date must be on or after the start date.
@@ -640,6 +699,16 @@ export function GroceryApp({
           items={data.items}
         />
       )}
+      {section === "purchases" && !(from && to && from > to) && (
+        <SpendingPrint
+          householdName={data.household.name}
+          date={today()}
+          purchases={purchases}
+          from={from}
+          to={to}
+          search={search}
+        />
+      )}
       {dialog?.kind === "item" && (
         <ItemForm
           item={dialog.item}
@@ -657,8 +726,9 @@ export function GroceryApp({
       )}
       {dialog?.kind === "budget" && (
         <BudgetForm
-          month={month}
-          amount={summary.budget}
+          key={dialog.month}
+          month={dialog.month}
+          amount={grocerySummary(data, dialog.month).budget}
           onDone={saved}
           onClose={() => setDialog(null)}
         />

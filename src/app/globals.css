@@ -21,7 +21,8 @@ textarea:focus {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.shopping-print {
+.shopping-print,
+.spending-print {
   display: none;
 }
 .export-hint {
@@ -33,18 +34,21 @@ textarea:focus {
   @page {
     margin: 18mm;
   }
-  body:has(.shopping-print) {
+  body:has(.shopping-print, .spending-print) {
     background: white;
     color: black;
   }
-  .app:has(> .shopping-print) > :not(.shopping-print) {
+  .app:has(> .shopping-print, > .spending-print)
+    > :not(.shopping-print, .spending-print) {
     display: none !important;
   }
-  .shopping-print {
+  .shopping-print,
+  .spending-print {
     display: block;
     font-size: 12pt;
   }
-  .shopping-print h1 {
+  .shopping-print h1,
+  .spending-print h1 {
     font-size: 20pt;
     margin-bottom: 8pt;
     overflow-wrap: anywhere;
@@ -67,6 +71,30 @@ textarea:focus {
     flex: 0 0 11pt;
     height: 11pt;
     border: 1px solid black;
+  }
+  .spending-print-total {
+    margin: 18pt 0;
+    font-size: 14pt;
+  }
+  .spending-print table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 10pt;
+  }
+  .spending-print th,
+  .spending-print td {
+    padding: 8pt 4pt;
+    border-bottom: 1px solid #ccc;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .spending-print th:nth-child(2) {
+    width: 30%;
+  }
+  .spending-print tr {
+    break-inside: avoid;
   }
 }
 :root {

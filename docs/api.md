@@ -41,6 +41,14 @@ values, expire after seven days, and are visible only to the owner. They are
 shared out of band; no automatic emails or messages are sent by the app.
 
 Budget body: `{amount_sen}` (integer, zero to 100000000).
+Budgets are stored separately per household and month; no budget or unused balance
+is copied into a new month. The UI reminds members when the current Malaysia-time
+month has no budget. A zero budget counts as set.
+
+PDF exports use the browser print dialog and do not call a separate export API.
+Shopping List exports all pending items, including notes. Purchases exports the
+currently loaded purchases matching its search/date filters and their total.
+
 Auth: `{action, email, password}` for login/register,
 `{action: "password", password}`, or `{action: "logout"}`. New passwords require
 6-128 characters. Configure Supabase with email confirmation off for immediate

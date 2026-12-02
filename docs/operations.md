@@ -39,8 +39,9 @@ script below; provide the temporary password privately and ask them to change it
 after signing in. Existing unconfirmed accounts may need administrator assistance.
 
 Realtime must be enabled for
-`grocery_list_items`, `grocery_purchases`, `monthly_budgets` and `households`;
-the migration adds them to `supabase_realtime` when that publication exists.
+`grocery_list_items`, `grocery_purchases`, `monthly_budgets`, `households` and
+`member_profiles`; the household and username migrations add them to
+`supabase_realtime` when that publication exists.
 
 Only the publishable API key belongs in the app. Administrative password reset
 is available through `scripts/reset-password.ps1`; its key is entered locally in
@@ -52,6 +53,9 @@ Run `npm.cmd run check` and `npm.cmd run test:e2e`. Browser checks use a separat
 build with blank Supabase settings, never your family database. PostgreSQL tests
 verify database migrations, shopping notes, isolation, invitations, concurrency versions, retry-safe
 purchase creation, totals and list restoration on purchase edits/deletes.
+Browser checks also verify shopping-list print visibility, spending report totals,
+filter labels, empty reports and PDF generation using fixture data. They do not
+exercise authenticated purchase filtering or month rollover against a live project.
 
 ## Live acceptance (required before household use)
 
@@ -82,6 +86,15 @@ Use a development project and test accounts:
   a conflict and never overwrite another member's work silently.
 - Check fractional quantities, zero prices, overspending, month boundaries and
   date filters. Confirm historical migration totals against old records.
+- Verify the current-month budget reminder appears on both pages when no budget
+  exists and clears after either member saves it. A zero budget counts as set.
+  Check a Malaysia-time month boundary with the app open: the reminder updates,
+  and the month picker advances only if it was showing the previous current month.
+  Confirm an already-open budget form still saves to its original month.
+- Export the shopping list and confirm all pending items and notes appear even
+  with a search active. Export Purchases with date/search filters and confirm the
+  report total and rows match the screen. Save both using the browser's Save as
+  PDF option and confirm account controls are excluded.
 - Check keyboard navigation, modal focus, profile menu and mobile layouts.
 - Deploy to Vercel, set production public variables before build, configure the
   final Auth URL, and repeat login, invites and two-device checks there.

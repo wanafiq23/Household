@@ -9,7 +9,9 @@ A simple web app for families to share a grocery list, record purchases and mana
 - Record a purchase directly from the shopping list.
 - Print the pending shopping list or save it as a PDF with checkboxes.
 - View purchase history, search items and filter by date.
+- Export total spending and matching purchases as a PDF.
 - Track monthly spending and remaining budget, with alerts at 80% and 100%.
+- Get an in-app reminder when the current month's budget has not been set.
 - Invite family members to the same household and see who added each record.
 - See shared changes in real time on desktop and mobile.
 
@@ -72,159 +74,13 @@ Email password resets are unavailable in this setup. If you forget your password
 
 On **Shopping List**, set a monthly budget and add the groceries you need. Select **Record purchase** when you buy an item. Enter its price and save; the list and budget update automatically.
 
-Select **Export PDF**, then choose **Save as PDF** or a printer in your browser's print dialog. The printout includes the household name, date, and all pending items with notes, quantities, units and checkboxes, even when search is active. Purchase history, budgets and account details are excluded. Turn off browser headers and footers in the print dialog if you do not want the page URL printed.
+Each month needs its own budget; budgets and unused balances do not carry over. An in-app reminder appears on either page until the current month's budget is saved, including when a new month starts while the app is open. Month changes follow Malaysia time. The month picker advances if it was showing the previous current month; a different selected month stays selected. Shopping items, notes and purchase history remain saved.
+
+On **Shopping List**, select **Export PDF**, then choose **Save as PDF** or a printer in your browser's print dialog. The printout includes the household name, date, and all pending items with notes, quantities, units and checkboxes, even when search is active. Purchase history, budgets and account details are excluded. Turn off browser headers and footers in the print dialog if you do not want the page URL printed.
 
 On **Purchases**, review, edit or delete your records. The total spending card follows your search and date filters. On **Shopping List**, the monthly budget summary follows the selected month.
 
-## Class design
-
-The app uses React components, functions and TypeScript types. This diagram shows the data types in [`src/lib/grocery.ts`](src/lib/grocery.ts); `Household` and `MonthlyBudget` label inline object shapes rather than separate classes. Optional or nullable fields are described below.
-
-```mermaid
-classDiagram
-    class GroceryData {
-        household
-        string email
-        string role
-        string user_id
-        string username
-        boolean profiles_ready
-        members
-        items
-        purchases
-        budgets
-    }
-    class Household {
-        string id
-        string name
-    }
-    class HouseholdMember {
-        string user_id
-        string username
-        string role
-    }
-    class ListItem {
-        string id
-        string name
-        string note
-        number quantity
-        string unit
-        string status
-        number version
-        string created_by
-    }
-    class GroceryPurchase {
-        string id
-        string name
-        number quantity
-        string unit
-        number unit_price_sen
-        number total_sen
-        string purchase_date
-        string shopping_item_id
-        number version
-        string created_by
-    }
-    class MonthlyBudget {
-        string month_start
-        number amount_sen
-    }
-    GroceryData "1" --> "1" Household : household
-    GroceryData "1" --> "0..*" HouseholdMember : members
-    GroceryData "1" --> "0..*" ListItem : items
-    GroceryData "1" --> "0..*" GroceryPurchase : purchases
-    GroceryData "1" --> "0..*" MonthlyBudget : budgets
-    GroceryPurchase "0..*" --> "0..1" ListItem : shopping_item_id
-```
-
-`GroceryData.user_id`, `username`, `members` and `profiles_ready` are optional for compatibility; usernames can also be null. `ListItem.note` is optional for compatibility with databases awaiting the notes migration; migrated items default to an empty note. Both record types allow an optional, nullable `created_by`. A purchase's `shopping_item_id` can be null, and a linked item may be absent from the snapshot because only active shopping items are returned. `ListItem.status` is `active` or `purchased`.
-
-## Database design
-
-This diagram shows the current tables and their key columns from the [household](supabase/migrations/202612010002_simple_household.sql), [username](supabase/migrations/202612010003_member_usernames.sql) and [shopping note](supabase/migrations/202612020001_shopping_item_notes.sql) migrations. `auth_users` represents Supabase's `auth.users`; the other tables are in `public`. Legacy archive tables are omitted.
-
-```mermaid
-erDiagram
-    auth_users ||--o| household_members : joins
-    auth_users ||--o| member_profiles : has
-    auth_users o|--o{ grocery_list_items : creates
-    auth_users o|--o{ grocery_purchases : records
-    auth_users ||--o{ monthly_budgets : updates
-    households ||--o{ household_members : includes
-    households ||--o| household_invitations : offers
-    households ||--o{ grocery_list_items : contains
-    households ||--o{ grocery_purchases : contains
-    households ||--o{ monthly_budgets : sets
-    grocery_list_items o|--o{ grocery_purchases : linked_to
-
-    auth_users {
-        uuid id PK
-    }
-    households {
-        uuid id PK
-        text name
-        text currency
-        text timezone
-    }
-    household_members {
-        uuid household_id PK,FK
-        uuid user_id PK,FK,UK
-        text role
-    }
-    member_profiles {
-        uuid user_id PK,FK
-        text username UK
-        timestamptz updated_at
-    }
-    household_invitations {
-        uuid household_id PK,FK
-        text code UK
-        timestamptz expires_at
-    }
-    grocery_list_items {
-        uuid id PK
-        uuid household_id FK
-        text name
-        text note
-        numeric quantity
-        text unit
-        text status
-        integer version
-        uuid request_id
-        uuid created_by FK "nullable"
-        timestamptz deleted_at "nullable"
-    }
-    grocery_purchases {
-        uuid id PK
-        uuid household_id FK
-        text name
-        numeric quantity
-        text unit
-        numeric unit_price_sen
-        bigint total_sen "generated"
-        date purchase_date
-        uuid shopping_item_id FK "nullable"
-        numeric shopping_quantity_applied
-        integer version
-        uuid request_id
-        uuid created_by FK "nullable"
-        timestamptz deleted_at "nullable"
-    }
-    monthly_budgets {
-        uuid id PK
-        uuid household_id FK
-        date month_start
-        integer amount_sen
-        uuid updated_by FK
-    }
-```
-
-- Each user belongs to at most one household. Membership roles are `owner` or `member`; a username profile is optional and usernames are globally unique.
-- A household has at most one current invitation, with a unique code and an expiry time, and one budget per month through a unique `(household_id, month_start)` constraint.
-- Shopping items and purchases each have unique `(household_id, request_id)` pairs to prevent duplicate creates on retries. Purchases link to items through a composite foreign key `(household_id, shopping_item_id)`, which prevents links across households.
-- Money is stored in sen. PostgreSQL generates `total_sen` by rounding `quantity * unit_price_sen`. Recording, editing or deleting a linked purchase adjusts shopping quantities transactionally.
-- `version` detects stale edits; `deleted_at` preserves soft-deleted records. `created_by` identifies the original author and can be null for historical records or deleted users.
-- Row Level Security restricts access by household. Grocery writes use membership-checked database functions; users can update only their own username profile, and invitation access is owner-only.
+On **Purchases**, select **Export PDF** beside total spending and choose **Save as PDF** in the print dialog. The report includes the household name, export date, date range, search filter, total spending and matching purchases with dates, quantities, unit prices and totals. With no filters, it includes all saved purchases. Account controls and budgets are excluded.
 
 ## Checks
 
@@ -239,7 +95,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Browser checks use an isolated build with blank Supabase settings. They check setup screens, navigation, mobile auth layouts and unconfigured API responses; they do not verify live login, email or shared household updates. See [testing and deployment details](docs/operations.md) for the live checks.
+Browser checks use an isolated build with blank Supabase settings. They check setup screens, navigation, mobile auth layouts, unconfigured API responses and printable reports, including spending PDF generation. They do not verify live login, email or shared household updates. See [testing and deployment details](docs/operations.md) for the live checks.
 
 ## Deploy on Vercel
 
