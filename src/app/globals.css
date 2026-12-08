@@ -4,8 +4,8 @@ textarea {
   padding: 12px;
   font: inherit;
   color: inherit;
-  background: var(--light);
-  border: 1px solid var(--line);
+  background: var(--surface);
+  border: 1px solid var(--input-line);
   border-radius: 6px;
   resize: vertical;
 }
@@ -99,14 +99,16 @@ textarea:focus {
 }
 :root {
   color-scheme: only light;
+  --page: #f5f8f5;
   --surface: #ffffff;
   --ink: #171717;
   --muted: #636973;
   --line: #e5e7eb;
+  --input-line: #858c96;
   --primary: #187148;
+  --primary-hover: #125a39;
   --light: #fafafa;
   --accent: #3ecf8e;
-  --accent-hover: #34bd80;
   --danger: #a93832;
 }
 * {
@@ -114,7 +116,7 @@ textarea:focus {
 }
 body {
   margin: 0;
-  background: var(--surface);
+  background: var(--page);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   font-size: 16px;
@@ -230,7 +232,7 @@ nav a {
 }
 nav a[aria-current="page"] {
   color: var(--ink);
-  border-color: var(--accent);
+  border-color: var(--primary);
 }
 .profile {
   margin-left: auto;
@@ -370,12 +372,12 @@ nav a[aria-current="page"] {
   background: var(--light);
 }
 .button.primary {
-  background: var(--accent);
-  color: var(--ink);
-  border-color: var(--accent);
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
 }
 .button.primary:hover {
-  background: var(--accent-hover);
+  background: var(--primary-hover);
 }
 .button.small {
   min-height: 38px;
@@ -428,16 +430,17 @@ input,
 select {
   min-height: 44px;
   width: 100%;
-  background: #fafafa;
-  border: 1px solid var(--line);
+  background: var(--surface);
+  border: 1px solid var(--input-line);
   border-radius: 6px;
   padding: 10px 12px;
   color: var(--ink);
   font-size: 1rem;
   min-width: 0;
 }
-input::placeholder {
-  color: #858585;
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
 }
 input[type="checkbox"] {
   width: 20px;
@@ -523,7 +526,7 @@ select {
 }
 .budget-track > div {
   height: 100%;
-  background: var(--accent);
+  background: var(--primary);
   border-radius: 10px;
 }
 .budget-track > div.over-budget {
