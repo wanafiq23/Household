@@ -434,13 +434,6 @@ export function GroceryApp({
                   ? "Settings"
                   : "Your purchases"}
             </h1>
-            <p className="subtitle">
-              {section === "shopping-list"
-                ? "Plan groceries and track your monthly budget."
-                : section === "settings"
-                  ? "Manage your household and account."
-                  : "Record what you bought and keep your budget in sight."}
-            </p>
           </div>
           <span
             className={`sync ${sync === "Live" ? "is-live" : ""}`}
@@ -556,69 +549,73 @@ export function GroceryApp({
         )}
         {section === "purchases" && (
           <>
-            <div className="toolbar purchases-toolbar">
-              <div className="search-label">
-                <label className="sr-only" htmlFor="purchase-search">
-                  Search purchases
-                </label>
-                <input
-                  id="purchase-search"
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search purchases..."
-                />
+            <div className="purchases-head">
+              <div>
+                <div className="toolbar purchases-toolbar">
+                  <div className="search-label">
+                    <label className="sr-only" htmlFor="purchase-search">
+                      Search purchases
+                    </label>
+                    <input
+                      id="purchase-search"
+                      type="search"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search purchases..."
+                    />
+                  </div>
+                  <div className="row-actions">
+                    <button
+                      className="button"
+                      disabled={Boolean(from && to && from > to)}
+                      onClick={() => window.print()}
+                      title="Export total spending and matching purchases. Choose Save as PDF in the print dialog."
+                    >
+                      Export PDF
+                    </button>
+                    <button
+                      className="button primary wide-only"
+                      onClick={() => setDialog({ kind: "purchase" })}
+                    >
+                      Add purchase
+                    </button>
+                  </div>
+                </div>
+                <div className="date-filter">
+                  <label>
+                    From
+                    <input
+                      aria-label="Purchases from date"
+                      type="date"
+                      value={from}
+                      max={to || today()}
+                      onChange={(e) => setFrom(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    To
+                    <input
+                      aria-label="Purchases to date"
+                      type="date"
+                      value={to}
+                      min={from}
+                      max={today()}
+                      onChange={(e) => setTo(e.target.value)}
+                    />
+                  </label>
+                  {(from || to) && (
+                    <button
+                      className="text-button"
+                      onClick={() => {
+                        setFrom("");
+                        setTo("");
+                      }}
+                    >
+                      Clear dates
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="row-actions">
-                <button
-                  className="button"
-                  disabled={Boolean(from && to && from > to)}
-                  onClick={() => window.print()}
-                  title="Export total spending and matching purchases. Choose Save as PDF in the print dialog."
-                >
-                  Export PDF
-                </button>
-                <button
-                  className="button primary wide-only"
-                  onClick={() => setDialog({ kind: "purchase" })}
-                >
-                  Add purchase
-                </button>
-              </div>
-            </div>
-            <div className="date-filter">
-              <label>
-                From
-                <input
-                  aria-label="Purchases from date"
-                  type="date"
-                  value={from}
-                  max={to || today()}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </label>
-              <label>
-                To
-                <input
-                  aria-label="Purchases to date"
-                  type="date"
-                  value={to}
-                  min={from}
-                  max={today()}
-                  onChange={(e) => setTo(e.target.value)}
-                />
-              </label>
-              {(from || to) && (
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    setFrom("");
-                    setTo("");
-                  }}
-                >
-                  Clear dates
-                </button>
-              )}
               <section className="filtered-total" aria-label="Purchase summary">
                 <span className="purchase-total-label">Total spending</span>
                 <strong>
@@ -632,10 +629,6 @@ export function GroceryApp({
                 </span>
               </section>
             </div>
-            <p className="export-hint">
-              Export total spending and purchases matching your date and search
-              filters. Choose Save as PDF in the print dialog.
-            </p>
             {from && to && from > to ? (
               <p className="error" role="alert">
                 The end date must be on or after the start date.
@@ -645,9 +638,7 @@ export function GroceryApp({
             )}
           </>
         )}
-        <footer className="app-footer">
-          Groceries, together. <span>MYR / Malaysian Ringgit</span>
-        </footer>
+        <footer className="app-footer">Groceries, together.</footer>
       </main>
       {section !== "settings" && (
         <div className="action-bar">
@@ -710,8 +701,7 @@ export function GroceryApp({
         <ItemForm
           item={dialog.item}
           suggestions={suggestions}
-          ready={ready}
-          onDone={saved}
+          onDone={dialog.item ? saved : reload}
           onClose={() => setDialog(null)}
         />
       )}

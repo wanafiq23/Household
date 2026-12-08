@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { groupByCategory } from "@/lib/categories";
 import {
   contributorName,
   type HouseholdMember,
@@ -51,24 +50,22 @@ function ItemList({
               {i.note && <span className="item-note">{i.note}</span>}
             </span>
           </label>
-          <button
-            className={`button small ${i.in_basket || !ready ? "" : "wide-only"}`}
-            disabled={busy}
-            aria-label={`${i.in_basket ? "Add price for" : "Record purchase of"} ${i.name}`}
-            onClick={() => onBuy(i)}
-          >
-            {i.in_basket ? "Add price" : "Record purchase"}
-          </button>
+          {(i.in_basket || !ready) && (
+            <button
+              className="button small"
+              disabled={busy}
+              aria-label={`${i.in_basket ? "Add price for" : "Record purchase of"} ${i.name}`}
+              onClick={() => onBuy(i)}
+            >
+              {i.in_basket ? "Add price" : "Record purchase"}
+            </button>
+          )}
           <RowMenu
             label={`More options for ${i.name}`}
             note={`Added by ${contributorName(i.created_by, members)}`}
           >
             {!i.in_basket && ready && (
-              <button
-                className="narrow-only"
-                disabled={busy}
-                onClick={() => onBuy(i)}
-              >
+              <button disabled={busy} onClick={() => onBuy(i)}>
                 Record purchase
               </button>
             )}
@@ -114,8 +111,6 @@ export function ShoppingItems({
   }
   const needed = items.filter((i) => !i.in_basket);
   const basket = items.filter((i) => i.in_basket);
-  const groups = groupByCategory(needed);
-  const showGroups = ready && groups.some((g) => g.id !== "other");
   const list = (rows: ListItem[]) => (
     <ItemList
       rows={rows}
@@ -152,13 +147,6 @@ export function ShoppingItems({
               ? "No matching items left to find."
               : "Everything is in the basket."}
           </p>
-        ) : showGroups ? (
-          groups.map((g) => (
-            <div key={g.id} className="item-group">
-              <h2>{g.label}</h2>
-              {list(g.items)}
-            </div>
-          ))
         ) : (
           list(needed)
         )}

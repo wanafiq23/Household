@@ -25,11 +25,6 @@ textarea:focus {
 .spending-print {
   display: none;
 }
-.export-hint {
-  margin: -8px 0 16px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
 @media print {
   @page {
     margin: 18mm;
@@ -124,14 +119,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button,
-input,
-select {
+input {
   font: inherit;
 }
 button,
 a,
-input,
-select {
+input {
   touch-action: manipulation;
 }
 button,
@@ -155,8 +148,7 @@ summary:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 4px;
 }
-input:focus,
-select:focus {
+input:focus {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
@@ -426,8 +418,7 @@ label {
   font-size: 0.875rem;
   font-weight: 550;
 }
-input,
-select {
+input {
   min-height: 44px;
   width: 100%;
   background: var(--surface);
@@ -448,13 +439,6 @@ input[type="checkbox"] {
   height: 20px;
   accent-color: var(--primary);
   flex-shrink: 0;
-}
-select {
-  appearance: none;
-  padding-right: 36px;
-  background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2368726c' stroke-width='1.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
 }
 .month-picker {
   flex-direction: row;
@@ -660,11 +644,16 @@ select {
 .date-filter label {
   max-width: 190px;
 }
+.purchases-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
 .filtered-total {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-left: auto;
   min-width: 260px;
   max-width: 100%;
   font-size: 0.875rem;
@@ -768,21 +757,6 @@ select {
   margin-top: 4px;
   border-top: 1px solid var(--line);
 }
-.form-total {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-size: 0.9375rem;
-}
-.form-total output {
-  font-size: 1.5rem;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-}
 .invite-code {
   display: block;
   background: var(--light);
@@ -820,6 +794,9 @@ select {
 .auth-card .form {
   padding: 0;
 }
+.auth-card h1 + .form {
+  margin-top: 28px;
+}
 .auth-links {
   display: flex;
   align-items: center;
@@ -832,12 +809,6 @@ select {
 }
 .auth-links a:hover {
   text-decoration: underline;
-}
-.auth-footnote {
-  font-size: 0.875rem;
-  text-align: center;
-  color: var(--muted);
-  max-width: 360px;
 }
 .onboarding-tabs {
   margin-bottom: 24px;
@@ -960,6 +931,13 @@ select {
     flex: 1;
     min-width: 120px;
   }
+  .purchases-head {
+    display: block;
+    margin-bottom: 20px;
+  }
+  .purchases-head .date-filter {
+    margin-bottom: 12px;
+  }
   .filtered-total {
     width: 100%;
     min-width: 0;
@@ -1042,9 +1020,6 @@ select {
   }
   .form-grid {
     gap: 12px;
-  }
-  .form-total output {
-    font-size: 1.375rem;
   }
   .notice {
     margin-bottom: 20px;
@@ -1163,23 +1138,11 @@ select {
 .list-panel {
   overflow: visible;
 }
-.item-group h2,
 .basket-head {
   padding: 10px 24px;
   background: var(--light);
   border-bottom: 1px solid var(--line);
-}
-.item-group:not(:first-child) h2 {
-  border-top: 1px solid var(--line);
-}
-.item-group:first-child h2,
-.basket-head {
   border-radius: 7px 7px 0 0;
-}
-.item-group h2 {
-  font-size: 0.8125rem;
-  letter-spacing: 0;
-  color: var(--muted);
 }
 .basket-head p,
 .all-found {
@@ -1277,41 +1240,6 @@ label.shopping-item:has(input) {
 }
 .row-menu-panel button:hover {
   background: var(--light);
-}
-
-/* Purchase form */
-.price-mode {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.price-mode legend {
-  margin-bottom: 8px;
-  font-size: 0.875rem;
-  font-weight: 550;
-}
-.price-mode label {
-  flex-direction: row;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.price-mode label:has(:checked) {
-  border-color: var(--primary);
-  background: #f0fdf6;
-}
-.price-mode input {
-  width: 18px;
-  height: 18px;
-  min-height: 18px;
-  flex-shrink: 0;
-  accent-color: var(--primary);
 }
 
 /* Settings */
@@ -1422,9 +1350,6 @@ label.shopping-item:has(input) {
   .toast-area.above-bar {
     bottom: calc(84px + env(safe-area-inset-bottom));
   }
-  .page-heading .subtitle {
-    display: none;
-  }
   .budget-card {
     padding: 12px 18px 14px;
     margin-bottom: 16px;
@@ -1451,7 +1376,6 @@ label.shopping-item:has(input) {
   .list-toolbar .button {
     white-space: nowrap;
   }
-  .item-group h2,
   .basket-head {
     padding: 8px 18px;
   }

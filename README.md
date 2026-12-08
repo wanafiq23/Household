@@ -6,10 +6,10 @@ A simple web app for families to share a grocery list, record purchases and mana
 
 - Add, edit and remove shopping items.
 - Add an optional note to shopping items, such as a preferred brand or substitute.
-- Add several items quickly, grouped by category.
+- Add several items quickly, one after another.
 - Tick items into a shared basket while shopping and add prices later.
 - Record a purchase from the shopping list, or add one that was not on it.
-- Enter either the unit price or the total paid.
+- Enter the total paid and see the price per unit.
 - Undo a deleted item or purchase.
 - Print the items still needed or save them as a PDF with checkboxes.
 - View purchase history, search items and filter by date.
@@ -78,9 +78,9 @@ Register with a username, email address and a password of 6-128 characters, then
 
 Email password resets are unavailable in this setup. If you forget your password and cannot sign in, use **Password help** for guidance and contact the website owner. The owner can verify your identity and use the local [password reset script](scripts/reset-password.ps1) to restore access.
 
-On **Shopping List**, set a monthly budget and add the groceries you need. In the add form, type a name and press Enter, then type the next one. The category is suggested from the name and can be changed.
+On **Shopping List**, set a monthly budget and add the groceries you need. In the add form, type a name and press Enter, then type the next one.
 
-While shopping, tick an item to move it to **In basket**; everyone in the household sees it. Select **Add price** now or after you pay. You can also use **Record purchase** without ticking first. The list and budget update when the purchase is saved.
+While shopping, tick an item to move it to **In basket**; everyone in the household sees it. Select **Add price** now or after you pay. To skip ticking, open **···** and select **Record purchase**. The list and budget update when the purchase is saved.
 
 Purchases in kg and g, or litres and ml, are converted: buying 500 g of a 1 kg item leaves 0.5 kg on the list. If the units cannot be compared, such as pack and kg, saving marks the whole item as bought, and the form says so first.
 
@@ -92,7 +92,7 @@ Each month needs its own budget; budgets and unused balances do not carry over. 
 
 On **Shopping List**, select **Export PDF**, then choose **Save as PDF** or a printer in your browser's print dialog. The printout includes the household name, date, and all items still needed, with notes, quantities, units and checkboxes, even when search is active. Items in the basket are left out. Purchase history, budgets and account details are excluded. Turn off browser headers and footers in the print dialog if you do not want the page URL printed.
 
-On **Purchases**, select **Add purchase** for something that was not on the list, and review, edit or delete your records. When entering a price, choose **Price per unit** or **Total paid**. The total spending card follows your search and date filters. On **Shopping List**, the budget card follows the selected month. On a phone, select **Details** in the card to change the month or edit the budget.
+On **Purchases**, select **Add purchase** for something that was not on the list, and review, edit or delete your records. Enter the quantity and the **Total paid** for it; the app works out the price per unit. The total spending card follows your search and date filters. On **Shopping List**, the budget card follows the selected month. On a phone, select **Details** in the card to change the month or edit the budget.
 
 On **Purchases**, select **Export PDF** below the search box and choose **Save as PDF** in the print dialog. The report includes the household name, export date, date range, search filter, total spending and matching purchases with dates, quantities, unit prices and totals. With no filters, it includes all saved purchases. Account controls and budgets are excluded.
 

@@ -119,7 +119,6 @@ async function handle(req: NextRequest, route: Params) {
           household: home.data,
           role: ctx.role,
           invite: invite.data,
-          members: people.members.length,
           member_names: people.members,
           profiles_ready: people.ready,
         });
@@ -231,19 +230,14 @@ async function handle(req: NextRequest, route: Params) {
           ...args,
           p_status: p.status,
           p_note: p.note,
-          p_category: p.category ?? null,
         };
       let result = await db.rpc(
         resource === "items"
-          ? "save_grocery_item_with_category"
+          ? "save_grocery_item_with_note"
           : "save_grocery_purchase",
         args,
       );
-      // Fall back through older database versions so items can still be saved.
-      if (resource === "items" && missingFunction(result.error)) {
-        delete args.p_category;
-        result = await db.rpc("save_grocery_item_with_note", args);
-      }
+      // Databases without the notes migration can still save items.
       if (resource === "items" && missingFunction(result.error)) {
         if (args.p_note)
           throw new ApiError(

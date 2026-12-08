@@ -2,10 +2,11 @@
 
 ## Rollout
 
-For the basket, categories, undo, unit conversion and member removal, apply
+For the basket, undo, unit conversion and member removal, apply
 `202612080001_basket_categories_members.sql` once after the shopping notes migration.
 It keeps existing function signatures, so the previous app version continues to
-work: apply it first, then deploy. Existing items start in the Other category.
+work: apply it first, then deploy.
+The `category` column and `save_grocery_item_with_category` it adds are unused.
 
 For shopping notes, apply `202612020001_shopping_item_notes.sql` once after
 the simple household and username migrations. Existing items get an empty note.
@@ -57,7 +58,7 @@ a hidden prompt, never saved as a public environment variable.
 Run `npm.cmd run check` and `npm.cmd run test:e2e`. Browser checks use a separate
 build with blank Supabase settings, never your family database. PostgreSQL tests
 verify database migrations, shopping notes, unit conversion, the basket, undo,
-categories, member removal, isolation, invitations, concurrency versions, retry-safe
+member removal, isolation, invitations, concurrency versions, retry-safe
 purchase creation, totals and list restoration on purchase edits/deletes.
 Browser checks also verify shopping-list print visibility, spending report totals,
 filter labels, empty reports and PDF generation using fixture data. They do not
@@ -78,9 +79,9 @@ Use a development project and test accounts:
 - Verify expired/replaced codes fail; members cannot rotate codes or rename home.
 - Create a second household; verify its records cannot be read or changed by the
   first household through the app, REST or RPCs.
-- On the combined Shopping List page, set RM100 budget. Add 4 bottles of milk to the shopping list. Record 2 at RM5:
+- On the combined Shopping List page, set RM100 budget. Add 4 bottles of milk to the shopping list. Record 2 for RM10 total:
   list has 2 remaining, spending RM10, remaining budget RM90.
-- Edit the purchase to 1 bottle at RM7: list has 3 remaining, spending RM7.
+- Edit the purchase to 1 bottle for RM7 total: list has 3 remaining, spending RM7.
 - Delete that purchase: list has 4 remaining and spending returns to zero.
 - Buy the full outstanding quantity: the item leaves Shopping List and appears
   in Purchases. There are no manual status controls or separate Purchased tab.

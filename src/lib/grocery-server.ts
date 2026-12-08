@@ -23,7 +23,7 @@ export async function grocerySnapshot(ctx: Context): Promise<GroceryData> {
       "Too many records to display. Contact the household owner.",
     );
   }
-  // Older databases lack the basket and category columns.
+  // Older databases lack the basket column.
   async function featuresReady() {
     const { error } = await ctx.db
       .from("grocery_list_items")

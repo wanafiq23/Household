@@ -7,12 +7,10 @@ import {
   type ReactNode,
 } from "react";
 import { request } from "@/lib/api-client";
-import { categories, guessCategory } from "@/lib/categories";
 import { money, parseMoney, quantity as formatQuantity } from "@/lib/money";
 import { convertQuantity } from "@/lib/units";
 import { today } from "@/lib/dates";
 import {
-  groceryTotal,
   unitPriceFromTotal,
   type ListItem,
   type GroceryPurchase,
@@ -129,13 +127,11 @@ function NameOptions({ id, names }: { id: string; names: Suggestion[] }) {
 export function ItemForm({
   item,
   suggestions,
-  ready,
   onDone,
   onClose,
 }: {
   item?: ListItem;
   suggestions: Suggestion[];
-  ready: boolean;
   onDone: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -143,9 +139,6 @@ export function ItemForm({
   const [quantity, setQuantity] = useState(String(item?.quantity || 1));
   // Null follows the item name until the person chooses a value.
   const [chosenUnit, setUnit] = useState<string | null>(item?.unit ?? null);
-  const [chosenCategory, setCategory] = useState<string | null>(
-    item?.category ?? null,
-  );
   const [note, setNote] = useState(item?.note ?? "");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
@@ -157,7 +150,6 @@ export function ItemForm({
     suggestions.find((s) => s.name.toLowerCase() === name.trim().toLowerCase())
       ?.unit ??
     "piece";
-  const category = chosenCategory ?? guessCategory(name);
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -173,7 +165,6 @@ export function ItemForm({
           unit,
           status: "active",
           note,
-          ...(ready ? { category } : {}),
           request_id: requestId,
           version: item?.version,
         },
@@ -189,7 +180,6 @@ export function ItemForm({
       setName("");
       setQuantity("1");
       setUnit(null);
-      setCategory(null);
       setNote("");
       nameInput.current?.focus();
       void onDone();
@@ -245,21 +235,6 @@ export function ItemForm({
           </label>
           <UnitInput value={unit} onChange={setUnit} />
         </div>
-        {ready && (
-          <label>
-            Category
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              {categories.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         <label>
           Note (optional)
           <textarea
@@ -308,31 +283,17 @@ export function PurchaseForm({
     String(purchase?.quantity ?? item?.quantity ?? 1),
   );
   const [unit, setUnit] = useState(purchase?.unit ?? item?.unit ?? "piece");
-  // Prices saved from a total can have fractions of a sen, so edit the total.
-  const [mode, setMode] = useState<"unit" | "total">(
-    purchase && !Number.isInteger(purchase.unit_price_sen) ? "total" : "unit",
-  );
-  const original = (kind: "unit" | "total") =>
-    purchase
-      ? (
-          (kind === "unit" ? purchase.unit_price_sen : purchase.total_sen) / 100
-        ).toFixed(2)
-      : "";
-  const [price, setPrice] = useState(original(mode));
+  const originalTotal = purchase ? (purchase.total_sen / 100).toFixed(2) : "";
+  const [total, setTotal] = useState(originalTotal);
   const [date, setDate] = useState(purchase?.purchase_date ?? today());
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const amount = Number(quantity);
   function unitPrice() {
-    if (
-      purchase &&
-      price === original(mode) &&
-      (mode === "unit" || amount === purchase.quantity)
-    )
+    if (purchase && total === originalTotal && amount === purchase.quantity)
       return purchase.unit_price_sen;
-    const sen = parseMoney(price);
-    return mode === "unit" ? sen : unitPriceFromTotal(sen, amount);
+    return unitPriceFromTotal(parseMoney(total), amount);
   }
   let priceSen: number | undefined;
   try {
@@ -418,39 +379,17 @@ export function PurchaseForm({
                 : "This completes the item on your list."}
           </p>
         )}
-        <fieldset className="price-mode">
-          <legend>Enter the price as</legend>
-          {(
-            [
-              ["unit", "Price per unit"],
-              ["total", "Total paid"],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value}>
-              <input
-                type="radio"
-                name="price-mode"
-                checked={mode === value}
-                onChange={() => {
-                  setMode(value);
-                  setPrice(original(value));
-                }}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
         <div className="form-grid">
           <label>
-            {mode === "unit" ? "Unit price (RM)" : "Total paid (RM)"}
+            Total paid (RM)
             <input
               data-autofocus={item ? "" : undefined}
               type="text"
               inputMode="decimal"
               pattern="[0-9]+(\.[0-9]{1,2})?"
               placeholder="0.00"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              value={total}
+              onChange={(e) => setTotal(e.target.value)}
               required
             />
           </label>
@@ -465,16 +404,11 @@ export function PurchaseForm({
             />
           </label>
         </div>
-        <div className="form-total">
-          <span>Total price</span>
-          <output aria-label="Total price" aria-live="polite">
-            {priceSen === undefined ? (
-              <span className="hint">Enter a price</span>
-            ) : (
-              money(groceryTotal(amount, priceSen))
-            )}
-          </output>
-        </div>
+        <p className="hint" role="status">
+          {priceSen === undefined
+            ? "Enter the full amount for this quantity."
+            : `${Number.isInteger(priceSen) ? "" : "About "}${money(priceSen)} per ${unit.trim() || "unit"}.`}
+        </p>
         <Failure error={error} />
         <div className="form-actions">
           <button

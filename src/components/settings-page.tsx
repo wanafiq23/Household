@@ -22,7 +22,6 @@ export function SettingsPage({
     household: { name: string };
     role: string;
     invite: { code: string; expires_at: string } | null;
-    members: number;
     member_names?: HouseholdMember[];
     profiles_ready?: boolean;
   };
@@ -105,10 +104,6 @@ export function SettingsPage({
         <>
           <section className="panel">
             <h2>Household</h2>
-            <p className="hint">
-              {settings.members} {settings.members === 1 ? "member" : "members"}{" "}
-              share this space.
-            </p>
             <ul className="member-list" aria-label="Household members">
               {(settings.member_names ?? []).map((member) => (
                 <li key={member.user_id}>
@@ -173,9 +168,7 @@ export function SettingsPage({
           {settings.role === "owner" && (
             <section className="panel">
               <h2>Invite family</h2>
-              <p className="hint">
-                Share this code privately. It expires after seven days.
-              </p>
+              <p className="hint">Share this code privately.</p>
               {settings.invite && (
                 <>
                   <code className="invite-code">{settings.invite.code}</code>

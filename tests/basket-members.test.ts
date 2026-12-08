@@ -3,54 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { convertQuantity, normalUnit } from "../src/lib/units";
-import {
-  categoryIds,
-  groupByCategory,
-  guessCategory,
-} from "../src/lib/categories";
-import {
-  groceryItemSchema,
-  groceryTotal,
-  unitPriceFromTotal,
-} from "../src/lib/grocery";
-
-test("categories are guessed from English and Malay names and grouped in shop order", () => {
-  for (const [name, category] of [
-    ["Fresh milk", "dairy"],
-    ["Ayam", "meat"],
-    ["Frozen chicken", "frozen"],
-    ["Coconut milk", "pantry"],
-    ["Dish soap", "household"],
-    ["Bawang merah", "produce"],
-    ["Orange juice", "drinks"],
-    ["Price tags", "other"],
-  ])
-    assert.equal(guessCategory(name), category, name);
-  assert.deepEqual(
-    groupByCategory([
-      { category: undefined },
-      { category: "meat" },
-      { category: "unknown" },
-      { category: "produce" },
-    ]).map((g) => [g.id, g.items.length]),
-    [
-      ["produce", 1],
-      ["meat", 1],
-      ["other", 2],
-    ],
-  );
-  const item = {
-    name: "Rice",
-    quantity: 1,
-    unit: "kg",
-    request_id: crypto.randomUUID(),
-  };
-  assert.equal(groceryItemSchema.parse(item).category, undefined);
-  assert.equal(
-    groceryItemSchema.safeParse({ ...item, category: "cars" }).success,
-    false,
-  );
-});
+import { groceryTotal, unitPriceFromTotal } from "../src/lib/grocery";
 
 test("a total paid is recorded exactly for awkward quantities", () => {
   for (const total of [1, 10, 1890, 99999, 100000000])
@@ -62,7 +15,7 @@ test("a total paid is recorded exactly for awkward quantities", () => {
       );
 });
 
-test("units, basket, undo, categories and membership", async (t) => {
+test("units, basket, undo and membership", async (t) => {
   const db = new PGlite();
   const [owner, member, outsider] = [1, 2, 3].map(() => crypto.randomUUID());
   const [home, other] = [1, 2].map(() => crypto.randomUUID());
@@ -77,11 +30,11 @@ test("units, basket, undo, categories and membership", async (t) => {
     ]);
     await db.exec("set role authenticated");
   };
-  const add = async (quantity: number, unit: string, category?: string) =>
+  const add = async (quantity: number, unit: string) =>
     String(
       await scalar(
-        "select public.save_grocery_item_with_category($1,null,null,'Item',$2,$3,'active',$4,'',$5)",
-        [home, quantity, unit, crypto.randomUUID(), category ?? null],
+        "select public.save_grocery_item_with_note($1,null,null,'Item',$2,$3,'active',$4,'')",
+        [home, quantity, unit, crypto.randomUUID()],
       ),
     );
   const item = async (id: string) => {
@@ -95,7 +48,6 @@ test("units, basket, undo, categories and membership", async (t) => {
       quantity: number;
       status: string;
       in_basket: boolean;
-      category: string;
       version: number;
       deleted_at: unknown;
     };
@@ -239,7 +191,7 @@ test("units, basket, undo, categories and membership", async (t) => {
         const flour = await add(3, "kg");
         const id = await buy(flour, 1, "kg");
         await scalar(
-          "select public.save_grocery_item_with_category($1,$2,$3,'Flour',2000,'g','active',$4,'',null)",
+          "select public.save_grocery_item_with_note($1,$2,$3,'Flour',2000,'g','active',$4,'')",
           [home, flour, (await item(flour)).version, crypto.randomUUID()],
         );
         await drop(id, 1);
@@ -296,20 +248,6 @@ test("units, basket, undo, categories and membership", async (t) => {
         await scalar("select public.restore_grocery_item($1,$2)", [home, salt]);
         assert.equal((await item(salt)).deleted_at, null);
         assert.equal((await item(salt)).quantity, 2);
-      },
-    );
-    await t.test(
-      "categories are validated and kept by older clients",
-      async () => {
-        for (const id of categoryIds)
-          assert.equal((await item(await add(1, "kg", id))).category, id);
-        await assert.rejects(add(1, "kg", "cars"), { code: "23514" });
-        const fish = await add(1, "kg", "meat");
-        await scalar(
-          "select public.save_grocery_item_with_note($1,$2,1,'Fish',2,'kg','active',$3,'')",
-          [home, fish, crypto.randomUUID()],
-        );
-        assert.equal((await item(fish)).category, "meat");
       },
     );
     await t.test(

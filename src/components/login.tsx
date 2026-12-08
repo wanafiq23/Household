@@ -75,13 +75,13 @@ export function Login({
       <section className="auth-card">
         <p className="eyebrow">GROCERIES, TOGETHER</p>
         <h1>{title}</h1>
-        <p className="subtitle">
-          {mode === "login"
-            ? "Sign in to your household grocery space."
-            : mode === "register"
-              ? "Create an account, then start a household or join your family."
-              : "Use a password with at least 6 characters."}
-        </p>
+        {mode !== "password" && (
+          <p className="subtitle">
+            {mode === "login"
+              ? "Sign in to your household grocery space."
+              : "Create an account, then start a household or join your family."}
+          </p>
+        )}
         {!configured && (
           <p className="notice">
             Household setup is incomplete. Ask the website owner to connect
@@ -197,9 +197,6 @@ export function Login({
           )}
         </div>
       </section>
-      <p className="auth-footnote">
-        A shared list. A clear budget. One less thing to worry about.
-      </p>
     </main>
   );
 }
