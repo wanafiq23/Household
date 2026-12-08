@@ -211,7 +211,7 @@ export function ItemForm({
             value={name}
             readOnly={busy}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Rice"
+            placeholder="e.g. Eggs"
             list="item-names"
             autoComplete="off"
             required
