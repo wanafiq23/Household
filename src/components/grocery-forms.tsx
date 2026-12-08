@@ -7,16 +7,18 @@ import {
   type ReactNode,
 } from "react";
 import { request } from "@/lib/api-client";
-import { money, parseMoney } from "@/lib/money";
+import { categories, guessCategory } from "@/lib/categories";
+import { money, parseMoney, quantity as formatQuantity } from "@/lib/money";
+import { convertQuantity } from "@/lib/units";
 import { today } from "@/lib/dates";
 import {
   groceryTotal,
+  unitPriceFromTotal,
   type ListItem,
   type GroceryPurchase,
-  type HouseholdMember,
 } from "@/lib/grocery";
 
-export function Modal({
+function Modal({
   title,
   onClose,
   children,
@@ -32,6 +34,8 @@ export function Modal({
     const dialog = ref.current;
     const overflow = document.body.style.overflow;
     dialog?.showModal();
+    // showModal focuses the close button; React does not render autofocus.
+    dialog?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     document.body.style.overflow = "hidden";
     return () => {
       dialog?.close();
@@ -76,14 +80,14 @@ export function Modal({
     </dialog>
   );
 }
-function Failure({ error }: { error: string }) {
+export function Failure({ error }: { error: string }) {
   return error ? (
     <p className="error" role="alert">
       {error}
     </p>
   ) : null;
 }
-export function UnitInput({
+function UnitInput({
   value,
   onChange,
 }: {
@@ -112,24 +116,51 @@ export function UnitInput({
     </label>
   );
 }
+export type Suggestion = { name: string; unit: string };
+function NameOptions({ id, names }: { id: string; names: Suggestion[] }) {
+  return (
+    <datalist id={id}>
+      {names.map((s) => (
+        <option key={s.name} value={s.name} />
+      ))}
+    </datalist>
+  );
+}
 export function ItemForm({
   item,
+  suggestions,
+  ready,
   onDone,
   onClose,
 }: {
   item?: ListItem;
+  suggestions: Suggestion[];
+  ready: boolean;
   onDone: () => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState(item?.name ?? "");
   const [quantity, setQuantity] = useState(String(item?.quantity || 1));
-  const [unit, setUnit] = useState(item?.unit ?? "piece");
+  // Null follows the item name until the person chooses a value.
+  const [chosenUnit, setUnit] = useState<string | null>(item?.unit ?? null);
+  const [chosenCategory, setCategory] = useState<string | null>(
+    item?.category ?? null,
+  );
   const [note, setNote] = useState(item?.note ?? "");
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [added, setAdded] = useState<string[]>([]);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const unit =
+    chosenUnit ??
+    suggestions.find((s) => s.name.toLowerCase() === name.trim().toLowerCase())
+      ?.unit ??
+    "piece";
+  const category = chosenCategory ?? guessCategory(name);
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -142,12 +173,26 @@ export function ItemForm({
           unit,
           status: "active",
           note,
+          ...(ready ? { category } : {}),
           request_id: requestId,
           version: item?.version,
         },
       );
-      await onDone();
-      onClose();
+      if (item) {
+        await onDone();
+        onClose();
+        return;
+      }
+      // Stay open so the next item can be typed straight away.
+      setAdded((names) => [...names, name.trim()]);
+      setRequestId(crypto.randomUUID());
+      setName("");
+      setQuantity("1");
+      setUnit(null);
+      setCategory(null);
+      setNote("");
+      nameInput.current?.focus();
+      void onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save item.");
     } finally {
@@ -156,27 +201,40 @@ export function ItemForm({
   }
   return (
     <Modal
-      title={item ? "Edit shopping item" : "Add shopping item"}
+      title={item ? "Edit shopping item" : "Add shopping items"}
       onClose={onClose}
       busy={busy}
     >
       <form className="form" onSubmit={submit}>
+        {!item && (
+          <p className={added.length ? "success" : "hint"} role="status">
+            {added.length
+              ? `Added ${added.at(-1)}. ${added.length} ${added.length === 1 ? "item" : "items"} so far.`
+              : "Type a name and press Enter, then add the next one."}
+          </p>
+        )}
         <label>
           Item name
           <input
-            autoFocus
+            data-autofocus=""
+            ref={nameInput}
             value={name}
+            readOnly={busy}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Rice"
+            list="item-names"
+            autoComplete="off"
             required
             maxLength={120}
           />
         </label>
+        <NameOptions id="item-names" names={suggestions} />
         <div className="form-grid">
           <label>
             Quantity
             <input
               type="number"
+              inputMode="decimal"
               min="0.001"
               max="999999"
               step="0.001"
@@ -187,6 +245,21 @@ export function ItemForm({
           </label>
           <UnitInput value={unit} onChange={setUnit} />
         </div>
+        {ready && (
+          <label>
+            Category
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              {categories.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Note (optional)
           <textarea
@@ -194,7 +267,7 @@ export function ItemForm({
             onChange={(e) => setNote(e.target.value)}
             placeholder="e.g. Unsweetened, preferred brand, or a substitute"
             maxLength={500}
-            rows={3}
+            rows={2}
           />
         </label>
         <Failure error={error} />
@@ -205,10 +278,10 @@ export function ItemForm({
             disabled={busy}
             onClick={onClose}
           >
-            Cancel
+            {item ? "Cancel" : "Done"}
           </button>
           <button className="button primary" disabled={busy}>
-            {busy ? "Saving..." : "Save item"}
+            {busy ? "Saving..." : item ? "Save item" : "Add item"}
           </button>
         </div>
       </form>
@@ -218,11 +291,15 @@ export function ItemForm({
 export function PurchaseForm({
   purchase,
   item,
+  suggestions,
+  ready,
   onDone,
   onClose,
 }: {
   purchase?: GroceryPurchase;
   item?: ListItem;
+  suggestions: Suggestion[];
+  ready: boolean;
   onDone: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -231,44 +308,55 @@ export function PurchaseForm({
     String(purchase?.quantity ?? item?.quantity ?? 1),
   );
   const [unit, setUnit] = useState(purchase?.unit ?? item?.unit ?? "piece");
-  const originalPrice = purchase
-    ? (purchase.unit_price_sen / 100).toFixed(2)
-    : "";
-  const [price, setPrice] = useState(originalPrice);
+  // Prices saved from a total can have fractions of a sen, so edit the total.
+  const [mode, setMode] = useState<"unit" | "total">(
+    purchase && !Number.isInteger(purchase.unit_price_sen) ? "total" : "unit",
+  );
+  const original = (kind: "unit" | "total") =>
+    purchase
+      ? (
+          (kind === "unit" ? purchase.unit_price_sen : purchase.total_sen) / 100
+        ).toFixed(2)
+      : "";
+  const [price, setPrice] = useState(original(mode));
   const [date, setDate] = useState(purchase?.purchase_date ?? today());
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  let priceSen = 0;
-  let validPrice = false;
+  const amount = Number(quantity);
+  function unitPrice() {
+    if (
+      purchase &&
+      price === original(mode) &&
+      (mode === "unit" || amount === purchase.quantity)
+    )
+      return purchase.unit_price_sen;
+    const sen = parseMoney(price);
+    return mode === "unit" ? sen : unitPriceFromTotal(sen, amount);
+  }
+  let priceSen: number | undefined;
   try {
-    priceSen =
-      purchase && price === originalPrice
-        ? purchase.unit_price_sen
-        : parseMoney(price);
-    validPrice = true;
+    if (amount > 0) priceSen = unitPrice();
   } catch {}
-  const total =
-    validPrice && Number(quantity) > 0
-      ? groceryTotal(Number(quantity), priceSen)
-      : undefined;
+  const bought = item ? convertQuantity(amount, unit, item.unit) : null;
+  const left =
+    item && bought !== null
+      ? Math.max(0, Math.round((item.quantity - bought) * 1000) / 1000)
+      : 0;
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const unit_price_sen =
-        purchase && price === originalPrice
-          ? purchase.unit_price_sen
-          : parseMoney(price);
       await request(
         `/api/purchases${purchase ? "/" + purchase.id : ""}`,
         purchase ? "PATCH" : "POST",
         {
           name,
-          quantity: Number(quantity),
+          quantity: amount,
           unit,
-          unit_price_sen,
+          unit_price_sen: unitPrice(),
           purchase_date: date,
           shopping_item_id: purchase?.shopping_item_id ?? item?.id ?? null,
           version: purchase?.version,
@@ -285,32 +373,32 @@ export function PurchaseForm({
   }
   return (
     <Modal
-      title={purchase ? "Edit purchase" : "Record purchase"}
+      title={
+        purchase ? "Edit purchase" : item ? "Record purchase" : "Add purchase"
+      }
       onClose={onClose}
       busy={busy}
     >
       <form className="form" onSubmit={submit}>
-        {item && (
-          <p className="hint">
-            From your shopping list. Saving this purchase updates the remaining
-            quantity.
-          </p>
-        )}
         <label>
           Item name
           <input
-            autoFocus
+            data-autofocus={item ? undefined : ""}
             value={name}
             onChange={(e) => setName(e.target.value)}
+            list="purchase-names"
+            autoComplete="off"
             required
             maxLength={120}
           />
         </label>
+        <NameOptions id="purchase-names" names={suggestions} />
         <div className="form-grid">
           <label>
             Quantity
             <input
               type="number"
+              inputMode="decimal"
               min="0.001"
               max="999999"
               step="0.001"
@@ -321,10 +409,42 @@ export function PurchaseForm({
           </label>
           <UnitInput value={unit} onChange={setUnit} />
         </div>
+        {item && ready && amount > 0 && unit.trim() && (
+          <p className="hint" role="status">
+            {bought === null
+              ? `"${unit.trim()}" can't be compared with "${item.unit}", so saving marks the whole item as bought.`
+              : left > 0
+                ? `${formatQuantity(left)} ${item.unit} will stay on your list.`
+                : "This completes the item on your list."}
+          </p>
+        )}
+        <fieldset className="price-mode">
+          <legend>Enter the price as</legend>
+          {(
+            [
+              ["unit", "Price per unit"],
+              ["total", "Total paid"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="price-mode"
+                checked={mode === value}
+                onChange={() => {
+                  setMode(value);
+                  setPrice(original(value));
+                }}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
         <div className="form-grid">
           <label>
-            Unit price (RM)
+            {mode === "unit" ? "Unit price (RM)" : "Total paid (RM)"}
             <input
+              data-autofocus={item ? "" : undefined}
               type="text"
               inputMode="decimal"
               pattern="[0-9]+(\.[0-9]{1,2})?"
@@ -348,14 +468,13 @@ export function PurchaseForm({
         <div className="form-total">
           <span>Total price</span>
           <output aria-label="Total price" aria-live="polite">
-            {total === undefined ? "Enter a price" : money(total)}
+            {priceSen === undefined ? (
+              <span className="hint">Enter a price</span>
+            ) : (
+              money(groceryTotal(amount, priceSen))
+            )}
           </output>
         </div>
-        {purchase && (
-          <p className="hint">
-            Existing recorded prices are preserved unless you change the price.
-          </p>
-        )}
         <Failure error={error} />
         <div className="form-actions">
           <button
@@ -416,7 +535,7 @@ export function BudgetForm({
         <label>
           Budget (RM)
           <input
-            autoFocus
+            data-autofocus=""
             value={value}
             inputMode="decimal"
             onChange={(e) => setValue(e.target.value)}
@@ -439,294 +558,6 @@ export function BudgetForm({
           </button>
         </div>
       </form>
-    </Modal>
-  );
-}
-export function SettingsForm({
-  email,
-  username: initialUsername,
-  userId,
-  onDone,
-  onClose,
-}: {
-  email: string;
-  username?: string | null;
-  userId?: string;
-  onDone: () => Promise<void>;
-  onClose: () => void;
-}) {
-  type Settings = {
-    household: { name: string };
-    role: string;
-    invite: { code: string; expires_at: string } | null;
-    members: number;
-    member_names?: HouseholdMember[];
-    profiles_ready?: boolean;
-  };
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [name, setName] = useState("");
-  const [username, setUsername] = useState(initialUsername ?? "");
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const load = async () => {
-    const data: Settings = await request("/api/household");
-    setSettings(data);
-    setName(data.household.name);
-  };
-  useEffect(() => {
-    let active = true;
-    request("/api/household")
-      .then((data: Settings) => {
-        if (active) {
-          setSettings(data);
-          setName(data.household.name);
-        }
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      await action();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save settings.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal title="Account settings" onClose={onClose} busy={busy}>
-      <div className="form settings-form">
-        <Failure error={error} />
-        {message && (
-          <p className="success" role="status">
-            {message}
-          </p>
-        )}
-        {!settings && !error && <p>Loading settings...</p>}
-        {settings && (
-          <>
-            <section>
-              <h3>Household</h3>
-              <p className="hint">
-                {settings.members}{" "}
-                {settings.members === 1 ? "member" : "members"} share this
-                space.
-              </p>
-              <ul className="member-list" aria-label="Household members">
-                {(settings.member_names ?? []).map((member) => (
-                  <li key={member.user_id}>
-                    <span>
-                      {member.username
-                        ? `@${member.username}`
-                        : "Username not set"}
-                      {member.user_id === userId ? " (you)" : ""}
-                    </span>
-                    <small>
-                      {member.role === "owner" ? "Owner" : "Member"}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-              {settings.role === "owner" ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void run(async () => {
-                      await request("/api/household", "PATCH", { name });
-                      await onDone();
-                      setMessage("Household name updated.");
-                    });
-                  }}
-                >
-                  <label>
-                    Household name
-                    <input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      maxLength={120}
-                      required
-                    />
-                  </label>
-                  <button className="button" disabled={busy}>
-                    Save name
-                  </button>
-                </form>
-              ) : (
-                <p>{name}</p>
-              )}
-            </section>
-            {settings.role === "owner" && (
-              <section>
-                <h3>Invite family</h3>
-                <p className="hint">
-                  Share this code privately. It expires after seven days.
-                </p>
-                {settings.invite && (
-                  <>
-                    <code className="invite-code">{settings.invite.code}</code>
-                    <p className="hint">
-                      Expires{" "}
-                      {new Date(settings.invite.expires_at).toLocaleDateString(
-                        "en-MY",
-                        { timeZone: "Asia/Kuala_Lumpur" },
-                      )}
-                    </p>
-                    <button
-                      className="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () => {
-                          await navigator.clipboard.writeText(
-                            settings.invite!.code,
-                          );
-                          setMessage("Invitation code copied.");
-                        })
-                      }
-                    >
-                      Copy code
-                    </button>
-                  </>
-                )}
-                <button
-                  className="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await request("/api/household", "PATCH", {
-                        rotate_invite: true,
-                      });
-                      await load();
-                      setMessage(
-                        "New invitation code generated. Previous codes no longer work.",
-                      );
-                    })
-                  }
-                >
-                  {settings.invite
-                    ? "Replace invitation code"
-                    : "Generate invitation code"}
-                </button>
-              </section>
-            )}
-          </>
-        )}
-        <section>
-          <h3>Account</h3>
-          <p className="account-email">{email}</p>
-          {settings?.profiles_ready && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void run(async () => {
-                  const profile: { username: string } = await request(
-                    "/api/profile",
-                    "PATCH",
-                    { username },
-                  );
-                  setUsername(profile.username);
-                  setSettings((current) =>
-                    current
-                      ? {
-                          ...current,
-                          member_names: current.member_names?.map((member) =>
-                            member.user_id === userId
-                              ? { ...member, username: profile.username }
-                              : member,
-                          ),
-                        }
-                      : current,
-                  );
-                  await onDone();
-                  setMessage(
-                    "Username saved. Your family can now identify your items and purchases.",
-                  );
-                });
-              }}
-            >
-              <label>
-                Username
-                <input
-                  name="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="nickname"
-                  minLength={3}
-                  maxLength={24}
-                  pattern="[A-Za-z0-9_]{3,24}"
-                  placeholder="e.g. wan_afiq"
-                  required
-                />
-              </label>
-              <p className="hint">
-                The name your family sees. Use 3-24 letters, numbers or
-                underscores.
-              </p>
-              <button className="button" disabled={busy}>
-                Save username
-              </button>
-            </form>
-          )}
-          {settings && !settings.profiles_ready && (
-            <p className="hint">
-              Usernames need a database update. Ask the website owner to finish
-              setup.
-            </p>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const fd = new FormData(form);
-              void run(async () => {
-                if (fd.get("password") !== fd.get("confirm"))
-                  throw new Error("Passwords do not match.");
-                await request("/auth/session", "POST", {
-                  action: "password",
-                  password: fd.get("password"),
-                });
-                form.reset();
-                setMessage("Password updated.");
-              });
-            }}
-          >
-            <label>
-              New password
-              <input
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={6}
-                maxLength={128}
-                required
-              />
-            </label>
-            <label>
-              Confirm password
-              <input
-                name="confirm"
-                type="password"
-                autoComplete="new-password"
-                minLength={6}
-                maxLength={128}
-                required
-              />
-            </label>
-            <p className="hint">Use at least 6 characters.</p>
-            <button className="button" disabled={busy}>
-              Change password
-            </button>
-          </form>
-        </section>
-      </div>
     </Modal>
   );
 }

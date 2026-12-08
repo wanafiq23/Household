@@ -12,6 +12,14 @@ import { configured, supabaseServer } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/request-origin";
 import { today } from "@/lib/dates";
 export const dynamic = "force-dynamic";
+const missingFunction = (error: { code?: string } | null) =>
+  ["PGRST202", "42883"].includes(error?.code ?? "");
+const updateNeeded = () =>
+  new ApiError(
+    503,
+    "This needs a database update. Ask the website owner to apply the latest migration.",
+    "DATABASE_UPDATE_NEEDED",
+  );
 type Params = { params: Promise<{ path: string[] }> };
 const reply = (data: unknown, status = 200) =>
   NextResponse.json(
@@ -156,9 +164,43 @@ async function handle(req: NextRequest, route: Params) {
       if (error) throw error;
       return reply(data);
     }
+    if (resource === "members" && id && req.method === "DELETE") {
+      const { error } =
+        id === "me"
+          ? await db.rpc("leave_grocery_household", { p_household: household })
+          : await db.rpc("remove_grocery_member", {
+              p_household: household,
+              p_user: z.uuid().parse(id),
+            });
+      if (missingFunction(error)) throw updateNeeded();
+      if (error) throw error;
+      return reply(true);
+    }
     if (!["items", "purchases"].includes(resource))
       throw new ApiError(404, "Endpoint not found.");
     if (id) z.uuid().parse(id);
+    if (req.method === "PUT" && id) {
+      const restore = z.object({ restore: z.literal(true) }).safeParse(body);
+      let result;
+      if (restore.success)
+        result = await db.rpc(
+          resource === "items"
+            ? "restore_grocery_item"
+            : "restore_grocery_purchase",
+          { p_household: household, p_id: id },
+        );
+      else if (resource === "items") {
+        const p = z.object({ in_basket: z.boolean() }).parse(body);
+        result = await db.rpc("set_grocery_basket", {
+          p_household: household,
+          p_id: id,
+          p_in_basket: p.in_basket,
+        });
+      } else throw new ApiError(400, "Check your input.");
+      if (missingFunction(result.error)) throw updateNeeded();
+      if (result.error) throw result.error;
+      return reply(true);
+    }
     if ((req.method === "POST" && !id) || (req.method === "PATCH" && id)) {
       const p =
         resource === "items"
@@ -184,17 +226,25 @@ async function handle(req: NextRequest, route: Params) {
           p_date: p.purchase_date,
           p_shopping: p.shopping_item_id ?? null,
         };
-      } else args = { ...args, p_status: p.status, p_note: p.note };
+      } else
+        args = {
+          ...args,
+          p_status: p.status,
+          p_note: p.note,
+          p_category: p.category ?? null,
+        };
       let result = await db.rpc(
         resource === "items"
-          ? "save_grocery_item_with_note"
+          ? "save_grocery_item_with_category"
           : "save_grocery_purchase",
         args,
       );
-      if (
-        resource === "items" &&
-        ["PGRST202", "42883"].includes(result.error?.code ?? "")
-      ) {
+      // Fall back through older database versions so items can still be saved.
+      if (resource === "items" && missingFunction(result.error)) {
+        delete args.p_category;
+        result = await db.rpc("save_grocery_item_with_note", args);
+      }
+      if (resource === "items" && missingFunction(result.error)) {
         if (args.p_note)
           throw new ApiError(
             503,

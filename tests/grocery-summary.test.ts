@@ -43,7 +43,6 @@ test("monthly summaries update after purchase edits and deletes", () => {
     spent: 1000,
     budget: 2000,
     remaining: 1000,
-    pending: 1,
     usage: 50,
   });
   data.purchases[0].total_sen = 2500;

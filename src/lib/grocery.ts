@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { categoryIds } from "./categories";
 export type ListItem = {
   id: string;
   name: string;
@@ -6,6 +7,8 @@ export type ListItem = {
   quantity: number;
   unit: string;
   status: "active" | "purchased";
+  category?: string;
+  in_basket?: boolean;
   version: number;
   created_by?: string | null;
 };
@@ -34,6 +37,8 @@ export type GroceryData = {
   username?: string | null;
   members?: HouseholdMember[];
   profiles_ready?: boolean;
+  /** False until the basket, categories and members migration is applied. */
+  features_ready?: boolean;
   items: ListItem[];
   purchases: GroceryPurchase[];
   budgets: { month_start: string; amount_sen: number }[];
@@ -71,6 +76,7 @@ export const groceryItemSchema = z.object({
   quantity,
   unit: z.string().trim().min(1).max(20),
   status: z.enum(["active", "purchased"]).default("active"),
+  category: z.enum(categoryIds).optional(),
   version: z.number().int().positive().optional(),
   request_id: z.uuid(),
 });
@@ -103,7 +109,6 @@ export function grocerySummary(data: GroceryData, month: string) {
     spent,
     budget,
     remaining: budget === undefined ? undefined : budget - spent,
-    pending: data.items.filter((i) => i.status === "active").length,
     usage: budget ? (spent / budget) * 100 : spent ? 100 : 0,
   };
 }
@@ -116,6 +121,11 @@ export function budgetAlertLevel(
   if (spent > budget) return "exceeded";
   if (spent === budget) return "reached";
   return spent * 100 >= budget * 80 ? "warning" : null;
+}
+
+/** The unit price that reproduces an exact total after PostgreSQL rounding. */
+export function unitPriceFromTotal(totalSen: number, quantity: number) {
+  return Number((totalSen / quantity).toFixed(6));
 }
 
 export function groceryTotal(quantity: number, unitPriceSen: number) {

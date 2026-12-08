@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { request } from "@/lib/api-client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { request, RequestError } from "@/lib/api-client";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import {
   grocerySummary,
@@ -20,14 +20,21 @@ import {
   ItemForm,
   PurchaseForm,
   BudgetForm,
-  SettingsForm,
+  type Suggestion,
 } from "./grocery-forms";
+import { BudgetCard } from "./budget-card";
+import { SettingsPage } from "./settings-page";
+import { ShoppingItems } from "./shopping-items";
 type Dialog =
   | { kind: "item"; item?: ListItem }
   | { kind: "purchase"; item?: ListItem; purchase?: GroceryPurchase }
   | { kind: "budget"; month: string }
-  | { kind: "settings" }
   | null;
+type Notice = {
+  text: string;
+  error?: boolean;
+  undo?: () => Promise<void>;
+} | null;
 const tabs = [
   ["shopping-list", "Shopping List"],
   ["purchases", "Purchases"],
@@ -44,14 +51,23 @@ export function GroceryApp({
   const [currentMonth, setCurrentMonth] = useState(today().slice(0, 7));
   const [month, setMonth] = useState(currentMonth);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [sync, setSync] = useState("Connecting");
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  // Ticks being saved, shown immediately.
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const ready = data.features_ready ?? false;
   const requestNumber = useRef(0);
+  const subscribed = useRef(false);
   const profile = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!notice || notice.error) return;
+    const timer = setTimeout(() => setNotice(null), 10000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   useEffect(() => {
     const checkMonth = () => {
       const nextMonth = today().slice(0, 7);
@@ -72,9 +88,20 @@ export function GroceryApp({
   }, [currentMonth]);
   const refresh = useCallback(async () => {
     const n = ++requestNumber.current;
-    const next = await request("/api/snapshot");
-    if (n === requestNumber.current) setData(next);
-  }, []);
+    try {
+      const next = await request("/api/snapshot");
+      if (n === requestNumber.current) setData(next);
+      const online = subscribed.current ? "Live" : "Reconnecting";
+      setSync((current) => (current === "Offline" ? online : current));
+    } catch (error) {
+      // Removed from the household, possibly while this page was open.
+      if (error instanceof RequestError && error.code === "NO_HOUSEHOLD") {
+        router.replace("/household");
+        router.refresh();
+      }
+      throw error;
+    }
+  }, [router]);
   useEffect(() => {
     const db = supabaseBrowser();
     let mounted = true;
@@ -126,6 +153,7 @@ export function GroceryApp({
       )
       .subscribe((status: string) => {
         if (!mounted) return;
+        subscribed.current = status === "SUBSCRIBED";
         if (status === "SUBSCRIBED") {
           setSync("Live");
           reload();
@@ -157,14 +185,31 @@ export function GroceryApp({
   const needsCurrentBudget = !data.budgets.some(
     (budget) => budget.month_start === `${currentMonth}-01`,
   );
+  // The budget card already says so when it shows the current month.
+  const showBudgetReminder =
+    needsCurrentBudget &&
+    (section === "purchases" ||
+      (section === "shopping-list" && month !== currentMonth));
   const budgetAlert = budgetAlertLevel(summary.spent, summary.budget);
   const items = data.items
+    .map((i) => (i.id in ticks ? { ...i, in_basket: ticks[i.id] } : i))
     .filter(
       (i) =>
         i.status === "active" &&
         i.name.toLowerCase().includes(search.toLowerCase()),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
+  const suggestions = useMemo(() => {
+    const names = new Map<string, Suggestion>();
+    for (const p of [...data.purchases].sort((a, b) =>
+      b.purchase_date.localeCompare(a.purchase_date),
+    )) {
+      const key = p.name.toLowerCase();
+      if (!names.has(key)) names.set(key, { name: p.name, unit: p.unit });
+      if (names.size === 200) break;
+    }
+    return [...names.values()];
+  }, [data.purchases]);
   const purchases = [...data.purchases]
     .filter(
       (p) =>
@@ -181,26 +226,74 @@ export function GroceryApp({
     (sum, purchase) => sum + purchase.total_sen,
     0,
   );
-  async function run(action: () => Promise<void>, message: string) {
+  // Once a save succeeds, a failed reload is not a failed save.
+  const reload = () => refresh().catch(() => setSync("Offline"));
+  async function run(
+    action: () => Promise<void>,
+    message: string,
+    undo?: () => Promise<void>,
+  ) {
     setBusy(true);
-    setNotice("");
+    setNotice(null);
     try {
       await action();
-      await refresh();
-      setNotice(message);
+      setNotice({ text: message, undo });
+      await reload();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Could not save changes.");
+      setNotice({
+        text: e instanceof Error ? e.message : "Could not save changes.",
+        error: true,
+      });
     } finally {
       setBusy(false);
     }
   }
   const saved = async () => {
-    await refresh();
-    setNotice("Saved. Your household is up to date.");
+    await reload();
+    setNotice({ text: "Saved. Your household is up to date." });
   };
-  function openSettings() {
-    profile.current?.removeAttribute("open");
-    setDialog({ kind: "settings" });
+  async function tick(item: ListItem, inBasket: boolean) {
+    if (item.id in ticks) return;
+    setTicks((current) => ({ ...current, [item.id]: inBasket }));
+    try {
+      await request(`/api/items/${item.id}`, "PUT", { in_basket: inBasket });
+      setData((current) => ({
+        ...current,
+        items: current.items.map((i) =>
+          i.id === item.id ? { ...i, in_basket: inBasket } : i,
+        ),
+      }));
+    } catch (e) {
+      setNotice({
+        text: e instanceof Error ? e.message : `Could not update ${item.name}.`,
+        error: true,
+      });
+    }
+    setTicks((current) => {
+      const next = { ...current };
+      delete next[item.id];
+      return next;
+    });
+    void reload();
+  }
+  function remove(
+    resource: "items" | "purchases",
+    record: ListItem | GroceryPurchase,
+  ) {
+    // Without the latest migration there is no undo, so ask first.
+    if (!ready && !confirm(`Delete ${record.name}?`)) return;
+    const url = `/api/${resource}/${record.id}`;
+    void run(
+      async () => {
+        await request(url, "DELETE", { version: record.version });
+      },
+      `${record.name} deleted.`,
+      ready
+        ? async () => {
+            await request(url, "PUT", { restore: true });
+          }
+        : undefined,
+    );
   }
   function history(rows: GroceryPurchase[]) {
     return rows.length ? (
@@ -255,18 +348,7 @@ export function GroceryApp({
                   <button
                     className="text-button danger-text"
                     disabled={busy}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          `Delete the purchase of ${p.name}? Spending will update and any linked shopping quantity will be restored.`,
-                        )
-                      )
-                        void run(async () => {
-                          await request(`/api/purchases/${p.id}`, "DELETE", {
-                            version: p.version,
-                          });
-                        }, "Purchase deleted.");
-                    }}
+                    onClick={() => remove("purchases", p)}
                     aria-label={`Delete purchase ${p.name}`}
                   >
                     Delete
@@ -279,8 +361,14 @@ export function GroceryApp({
       </div>
     ) : (
       <div className="empty">
-        <h3>No purchases yet</h3>
-        <p>Record a purchase to start tracking your spending.</p>
+        <h3>
+          {data.purchases.length ? "No matching purchases" : "No purchases yet"}
+        </h3>
+        <p>
+          {data.purchases.length
+            ? "Try another name or date range."
+            : "Add a purchase to start tracking your spending."}
+        </p>
       </div>
     );
   }
@@ -314,7 +402,7 @@ export function GroceryApp({
             <div className="profile-menu">
               <strong>{data.household.name}</strong>
               <span>{data.username ? `@${data.username}` : data.email}</span>
-              <button onClick={openSettings}>Account settings</button>
+              <Link href="/settings">Settings</Link>
               <button
                 disabled={busy}
                 onClick={() =>
@@ -333,19 +421,25 @@ export function GroceryApp({
           </details>
         </div>
       </header>
-      <main className="main">
+      <main
+        className={`main ${section === "settings" ? "" : "has-action-bar"}`}
+      >
         <div className="page-heading">
           <div>
             <p className="eyebrow">{data.household.name}</p>
             <h1>
               {section === "shopping-list"
                 ? "Your shopping list"
-                : "Your purchases"}
+                : section === "settings"
+                  ? "Settings"
+                  : "Your purchases"}
             </h1>
             <p className="subtitle">
               {section === "shopping-list"
                 ? "Plan groceries and track your monthly budget."
-                : "Record what you bought and keep your budget in sight."}
+                : section === "settings"
+                  ? "Manage your household and account."
+                  : "Record what you bought and keep your budget in sight."}
             </p>
           </div>
           <span
@@ -356,19 +450,7 @@ export function GroceryApp({
             {sync}
           </span>
         </div>
-        {notice && (
-          <div className="notice" role="status">
-            <span>{notice}</span>
-            <button
-              className="icon-button"
-              aria-label="Dismiss notification"
-              onClick={() => setNotice("")}
-            >
-              &times;
-            </button>
-          </div>
-        )}
-        {needsCurrentBudget && (
+        {showBudgetReminder && (
           <div
             className="budget-alert budget-warning"
             role="status"
@@ -390,7 +472,7 @@ export function GroceryApp({
             </button>
           </div>
         )}
-        {budgetAlert && (
+        {budgetAlert && section === "purchases" && (
           <div
             className={`budget-alert ${budgetAlert === "warning" ? "budget-warning" : "budget-danger"}`}
             role={budgetAlert === "warning" ? "status" : "alert"}
@@ -414,90 +496,13 @@ export function GroceryApp({
         )}
         {section === "shopping-list" && (
           <>
-            <div className="toolbar">
-              <label className="month-picker">
-                Month
-                <input
-                  aria-label="Budget month"
-                  type="month"
-                  value={month}
-                  onChange={(e) => {
-                    if (e.target.value) setMonth(e.target.value);
-                  }}
-                />
-              </label>
-              <button
-                className="button"
-                onClick={() => setDialog({ kind: "budget", month })}
-              >
-                {summary.budget === undefined
-                  ? "Set monthly budget"
-                  : "Edit monthly budget"}
-              </button>
-            </div>
-            <div className="stats">
-              <article>
-                <p>Monthly budget</p>
-                <strong>
-                  {summary.budget === undefined
-                    ? "Not set"
-                    : money(summary.budget)}
-                </strong>
-              </article>
-              <article>
-                <p>Total spending</p>
-                <strong>{money(summary.spent)}</strong>
-              </article>
-              <article>
-                <p>Remaining budget</p>
-                <strong
-                  className={
-                    summary.remaining !== undefined && summary.remaining < 0
-                      ? "danger-text"
-                      : ""
-                  }
-                >
-                  {summary.remaining === undefined
-                    ? "Not set"
-                    : money(summary.remaining)}
-                </strong>
-              </article>
-            </div>
-            <section className="panel budget-panel">
-              <div className="panel-heading">
-                <h2>Budget usage</h2>
-                <span>
-                  {summary.budget === undefined
-                    ? "Set a budget to get started"
-                    : `${Math.floor(summary.usage)}% used`}
-                </span>
-              </div>
-              <div
-                className="budget-track"
-                role="progressbar"
-                aria-label="Monthly budget usage"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(100, Math.floor(summary.usage))}
-                aria-valuetext={
-                  summary.budget === undefined
-                    ? "No budget set"
-                    : `${Math.floor(summary.usage)} percent used`
-                }
-              >
-                <div
-                  className={
-                    budgetAlert === "warning"
-                      ? "budget-warning"
-                      : budgetAlert
-                        ? "budget-danger"
-                        : ""
-                  }
-                  style={{ width: `${Math.min(100, summary.usage)}%` }}
-                />
-              </div>
-            </section>
-            <div className="toolbar">
+            <BudgetCard
+              month={month}
+              summary={summary}
+              onMonth={setMonth}
+              onEdit={() => setDialog({ kind: "budget", month })}
+            />
+            <div className="toolbar list-toolbar">
               <label className="search-label">
                 <span className="sr-only">Search shopping items</span>
                 <input
@@ -511,99 +516,43 @@ export function GroceryApp({
                 <button
                   className="button"
                   onClick={() => window.print()}
-                  title="Print all items still needed, or choose Save as PDF"
+                  title="Print the items still needed, or choose Save as PDF in the print dialog"
                 >
                   Export PDF
                 </button>
                 <button
-                  className="button primary"
+                  className="button primary wide-only"
                   onClick={() => setDialog({ kind: "item" })}
                 >
                   Add item
                 </button>
               </div>
             </div>
-            <p className="export-hint">
-              Export all items still needed. Choose Save as PDF in the print
-              dialog.
-            </p>
-            <section className="panel">
-              {items.length ? (
-                <ul className="shopping-items">
-                  {items.map((i) => (
-                    <li key={i.id}>
-                      <div className="shopping-item">
-                        <span>
-                          <strong>{i.name}</strong>
-                          {i.note && (
-                            <span className="item-note">{i.note}</span>
-                          )}
-                          <small>
-                            {quantity(i.quantity)} {i.unit}
-                          </small>
-                          <span className="record-author">
-                            Added by{" "}
-                            {contributorName(i.created_by, data.members ?? [])}
-                          </span>
-                        </span>
-                      </div>
-                      <div className="row-actions">
-                        <button
-                          className="button small"
-                          disabled={busy}
-                          onClick={() =>
-                            setDialog({ kind: "purchase", item: i })
-                          }
-                        >
-                          Record purchase
-                        </button>
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          aria-label={`Edit item ${i.name}`}
-                          onClick={() => setDialog({ kind: "item", item: i })}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          className="text-button danger-text"
-                          disabled={busy}
-                          aria-label={`Delete item ${i.name}`}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                `Remove ${i.name} from the shopping list?`,
-                              )
-                            )
-                              void run(async () => {
-                                await request(`/api/items/${i.id}`, "DELETE", {
-                                  version: i.version,
-                                });
-                              }, "Item removed.");
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="empty">
-                  <h3>
-                    {search
-                      ? "No matching items"
-                      : "Your shopping list is clear"}
-                  </h3>
-                  <p>
-                    {search
-                      ? "Try another item name."
-                      : "Add an item, its quantity and unit to plan your next shop."}
-                  </p>
-                </div>
-              )}
-            </section>
+            <ShoppingItems
+              items={items}
+              members={data.members ?? []}
+              ready={ready}
+              busy={busy}
+              searching={Boolean(search)}
+              onTick={(item, inBasket) => void tick(item, inBasket)}
+              onBuy={(item) => setDialog({ kind: "purchase", item })}
+              onEdit={(item) => setDialog({ kind: "item", item })}
+              onDelete={(item) => remove("items", item)}
+            />
           </>
+        )}
+        {section === "settings" && (
+          <SettingsPage
+            email={data.email}
+            username={data.username}
+            userId={data.user_id}
+            ready={ready}
+            onDone={reload}
+            onLeft={() => {
+              router.replace("/household");
+              router.refresh();
+            }}
+          />
         )}
         {section === "purchases" && (
           <>
@@ -620,14 +569,22 @@ export function GroceryApp({
                   placeholder="Search purchases..."
                 />
               </div>
-              <button
-                className="button"
-                disabled={Boolean(from && to && from > to)}
-                onClick={() => window.print()}
-                title="Export total spending and matching purchases. Choose Save as PDF in the print dialog."
-              >
-                Export PDF
-              </button>
+              <div className="row-actions">
+                <button
+                  className="button"
+                  disabled={Boolean(from && to && from > to)}
+                  onClick={() => window.print()}
+                  title="Export total spending and matching purchases. Choose Save as PDF in the print dialog."
+                >
+                  Export PDF
+                </button>
+                <button
+                  className="button primary wide-only"
+                  onClick={() => setDialog({ kind: "purchase" })}
+                >
+                  Add purchase
+                </button>
+              </div>
             </div>
             <div className="date-filter">
               <label>
@@ -692,6 +649,46 @@ export function GroceryApp({
           Groceries, together. <span>MYR / Malaysian Ringgit</span>
         </footer>
       </main>
+      {section !== "settings" && (
+        <div className="action-bar">
+          <button
+            className="button primary full"
+            onClick={() =>
+              setDialog({
+                kind: section === "shopping-list" ? "item" : "purchase",
+              })
+            }
+          >
+            {section === "shopping-list" ? "Add item" : "Add purchase"}
+          </button>
+        </div>
+      )}
+      <div
+        className={`toast-area ${section === "settings" ? "" : "above-bar"}`}
+        role="status"
+      >
+        {notice && (
+          <div className={`toast ${notice.error ? "is-error" : ""}`}>
+            <span>{notice.text}</span>
+            {notice.undo && (
+              <button
+                className="toast-undo"
+                disabled={busy}
+                onClick={() => void run(notice.undo!, "Restored.")}
+              >
+                Undo
+              </button>
+            )}
+            <button
+              className="icon-button"
+              aria-label="Dismiss notification"
+              onClick={() => setNotice(null)}
+            >
+              &times;
+            </button>
+          </div>
+        )}
+      </div>
       {section === "shopping-list" && (
         <ShoppingListPrint
           householdName={data.household.name}
@@ -712,6 +709,8 @@ export function GroceryApp({
       {dialog?.kind === "item" && (
         <ItemForm
           item={dialog.item}
+          suggestions={suggestions}
+          ready={ready}
           onDone={saved}
           onClose={() => setDialog(null)}
         />
@@ -720,6 +719,8 @@ export function GroceryApp({
         <PurchaseForm
           purchase={dialog.purchase}
           item={dialog.item}
+          suggestions={suggestions}
+          ready={ready}
           onDone={saved}
           onClose={() => setDialog(null)}
         />
@@ -729,15 +730,6 @@ export function GroceryApp({
           key={dialog.month}
           month={dialog.month}
           amount={grocerySummary(data, dialog.month).budget}
-          onDone={saved}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog?.kind === "settings" && (
-        <SettingsForm
-          email={data.email}
-          username={data.username}
-          userId={data.user_id}
           onDone={saved}
           onClose={() => setDialog(null)}
         />

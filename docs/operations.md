@@ -2,6 +2,11 @@
 
 ## Rollout
 
+For the basket, categories, undo, unit conversion and member removal, apply
+`202612080001_basket_categories_members.sql` once after the shopping notes migration.
+It keeps existing function signatures, so the previous app version continues to
+work: apply it first, then deploy. Existing items start in the Other category.
+
 For shopping notes, apply `202612020001_shopping_item_notes.sql` once after
 the simple household and username migrations. Existing items get an empty note.
 The new RPC keeps household checks, trusted authors, versions and retry safety;
@@ -33,7 +38,7 @@ Add that address followed by `/auth/callback` to the allowed redirect URLs.
 
 Custom SMTP and email templates are not required for this setup. The Password
 help page explains that email recovery is unavailable, and the app rejects email
-reset requests. Signed-in users can change passwords in Account settings.
+reset requests. Signed-in users can change passwords in Settings.
 For locked-out users, verify account ownership before using the local reset
 script below; provide the temporary password privately and ask them to change it
 after signing in. Existing unconfirmed accounts may need administrator assistance.
@@ -51,7 +56,8 @@ a hidden prompt, never saved as a public environment variable.
 
 Run `npm.cmd run check` and `npm.cmd run test:e2e`. Browser checks use a separate
 build with blank Supabase settings, never your family database. PostgreSQL tests
-verify database migrations, shopping notes, isolation, invitations, concurrency versions, retry-safe
+verify database migrations, shopping notes, unit conversion, the basket, undo,
+categories, member removal, isolation, invitations, concurrency versions, retry-safe
 purchase creation, totals and list restoration on purchase edits/deletes.
 Browser checks also verify shopping-list print visibility, spending report totals,
 filter labels, empty reports and PDF generation using fixture data. They do not
@@ -62,10 +68,10 @@ exercise authenticated purchase filtering or month rollover against a live proje
 Use a development project and test accounts:
 
 - Register with a username and verify immediate access without a confirmation email;
-  check the username in Account settings and beside new contributions. Try an
+  check the username in Settings and beside new contributions. Try an
   already-taken username and verify choosing another completes registration
   without creating another account. Log out and log in again using email and password.
-- Verify password changes in Account settings, and that the old password no longer works.
+- Verify password changes in Settings, and that the old password no longer works.
 - Verify Password help offers owner-assisted recovery without sending an email.
   On a test account, verify the local administrative reset and subsequent sign-in.
 - Create a household, generate an invitation and join it from another account.
@@ -80,6 +86,12 @@ Use a development project and test accounts:
   in Purchases. There are no manual status controls or separate Purchased tab.
 - Buy more than the requested quantity, then delete the purchase: only the actual
   quantity removed from the shopping list is restored.
+- Add a 1 kg item and record 500 g: 0.5 kg stays on the list. Record it as 1 pack:
+  the form warns that the whole item will be marked as bought.
+- Tick an item on one device: it moves to In basket on the other.
+- Delete an item and a linked purchase, and undo each one.
+- Remove a test member: they lose access, their open page leaves the household
+  within about 30 seconds, and the previous invitation code no longer works.
 - Open two devices in the same household. Add/edit/delete items, purchases and
   budget; verify the other device updates through Realtime without reloading.
 - Reconnect after going offline and verify current totals. Stale edits should show
@@ -91,8 +103,8 @@ Use a development project and test accounts:
   Check a Malaysia-time month boundary with the app open: the reminder updates,
   and the month picker advances only if it was showing the previous current month.
   Confirm an already-open budget form still saves to its original month.
-- Export the shopping list and confirm all pending items and notes appear even
-  with a search active. Export Purchases with date/search filters and confirm the
+- Export the shopping list and confirm all items still needed and their notes
+  appear even with a search active, and that basket items are left out. Export Purchases with date/search filters and confirm the
   report total and rows match the screen. Save both using the browser's Save as
   PDF option and confirm account controls are excluded.
 - Check keyboard navigation, modal focus, profile menu and mobile layouts.

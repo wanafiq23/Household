@@ -17,10 +17,10 @@ export function requestOrigin(request: Request): string {
     throw new Error("Invalid request host.");
   return external.origin;
 }
-export function sameOrigin(request: Request, allowMissing = false): boolean {
+export function sameOrigin(request: Request): boolean {
   if (request.headers.get("sec-fetch-site") === "cross-site") return false;
   const origin = request.headers.get("origin");
-  if (!origin) return allowMissing;
+  if (!origin) return false;
   try {
     return origin === requestOrigin(request);
   } catch {

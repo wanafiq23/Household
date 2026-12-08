@@ -9,8 +9,8 @@ export default function Page() {
           the website owner for help recovering your account.
         </p>
         <p>
-          If you are already signed in, open the profile menu, select Account
-          settings and use Change password.
+          If you are already signed in, open the profile menu, select Settings
+          and use Change password.
         </p>
         <div className="auth-links">
           <Link href="/login">Back to sign in</Link>

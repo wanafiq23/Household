@@ -1,3 +1,11 @@
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    public code?: string,
+  ) {
+    super(message);
+  }
+}
 export async function request(url: string, method = "GET", body?: unknown) {
   const res = await fetch(url, {
     method,
@@ -6,10 +14,11 @@ export async function request(url: string, method = "GET", body?: unknown) {
   });
   const json = await res.json();
   if (!res.ok)
-    throw new Error(
+    throw new RequestError(
       typeof json.error === "string"
         ? json.error
         : (json.error?.message ?? "Could not save your changes."),
+      json.error?.code,
     );
   return json.data;
 }

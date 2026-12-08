@@ -68,13 +68,8 @@ test("HTTPS proxies preserve scheme checking without trusting forwarded hosts", 
   );
 });
 
-test("auth requires Origin while non-browser API clients may omit it", () => {
+test("requests without an Origin are rejected", () => {
   assert.equal(sameOrigin(request({})), false);
-  assert.equal(sameOrigin(request({}), true), true);
-  assert.equal(
-    sameOrigin(request({ "sec-fetch-site": "cross-site" }), true),
-    false,
-  );
 });
 
 test("email callbacks preserve the browser origin and reject malformed hosts", () => {

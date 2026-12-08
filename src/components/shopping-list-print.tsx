@@ -12,7 +12,7 @@ export function ShoppingListPrint({
   items: ListItem[];
 }) {
   const pending = items
-    .filter((item) => item.status === "active")
+    .filter((item) => item.status === "active" && !item.in_basket)
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (

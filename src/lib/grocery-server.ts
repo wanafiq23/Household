@@ -23,7 +23,16 @@ export async function grocerySnapshot(ctx: Context): Promise<GroceryData> {
       "Too many records to display. Contact the household owner.",
     );
   }
-  const [house, items, purchases, budgets, people] = await Promise.all([
+  // Older databases lack the basket and category columns.
+  async function featuresReady() {
+    const { error } = await ctx.db
+      .from("grocery_list_items")
+      .select("in_basket")
+      .limit(1);
+    if (error && error.code !== "42703") throw error;
+    return !error;
+  }
+  const [house, items, purchases, budgets, people, ready] = await Promise.all([
     ctx.db
       .from("households")
       .select("id,name")
@@ -33,6 +42,7 @@ export async function grocerySnapshot(ctx: Context): Promise<GroceryData> {
     all("grocery_purchases"),
     all("monthly_budgets"),
     householdMembers(ctx),
+    featuresReady(),
   ]);
   if (house.error) throw house.error;
   return {
@@ -44,6 +54,7 @@ export async function grocerySnapshot(ctx: Context): Promise<GroceryData> {
       people.members.find((m) => m.user_id === ctx.user.id)?.username ?? null,
     members: people.members,
     profiles_ready: people.ready,
+    features_ready: ready,
     items: items.map((i) => ({ ...i, quantity: Number(i.quantity) })),
     purchases: purchases.map((p) => ({
       ...p,
